@@ -17,8 +17,8 @@ const CFG = {
   BATTLE_TIME: 360,    // seconds; on timeout the team with more core HP wins
   PLAYER_HP: 100,
   RESPAWN: 4,          // seconds
-  SHOT_HEIGHT: 1.0,    // shots start at feet + 1.0 levels (the top of a 1-high block)
-  SHOT_SPREAD: 0.08,   // vertical dispersion: random slope in +-this (levels per tile)
+  SHOT_HEIGHT: 1.2,    // shots start above a 1-high block so shooting from behind cover clears it
+  SHOT_SPREAD: 0.09,   // vertical dispersion: random slope in +-this (levels per tile); distant shots may hit 1-high cover
   SHOT_MAX_Z: 1.9,     // shots from the ground never rise above this: 2-high walls always block
   SHOT_SPEED: 14,      // tiles per second
   SHOT_RANGE: 20,      // tiles (roughly half the map width)
