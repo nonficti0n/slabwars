@@ -162,17 +162,22 @@ function botUpdate(g, p, dt) {
     ai.turret = findNearestEnemyTurret(g, p, CFG.TURRET_RANGE);
   }
   const target = ai.target != null ? g.players.find(q => q.id === ai.target) : null;
+  if (target && (!target.alive || !canSee(g, p, target))) {
+    ai.target = null;
+    ai.repath = 0; // immediately retarget core/turret instead of waiting near spawn
+  }
+  const activeTarget = ai.target != null ? g.players.find(q => q.id === ai.target) : null;
   const turret = ai.turret;
   // verify turret still exists
   const turretValid = turret && tileAt(g, turret.tx, turret.ty).layers.some(b => (b.type === 'turret' || b.type === 'mortar') && b.team !== p.team);
   const ec = g.cores[1 - p.team], ecx = ec.x + 1, ecy = ec.y + 1;
 
   let aim = null, action = null, goal = null;
-  if (target && canSee(g, p, target)) {
-    const d = Math.hypot(target.x - p.x, target.y - p.y);
-    aim = { x: target.x, y: target.y, spread: 0.12 };
+  if (activeTarget) {
+    const d = Math.hypot(activeTarget.x - p.x, activeTarget.y - p.y);
+    aim = { x: activeTarget.x, y: activeTarget.y, spread: 0.12 };
     action = d <= CFG.MELEE_RANGE ? 'melee' : (d <= CFG.BOT_VIEW ? 'shoot' : null);
-    if (d > 3.5) goal = { mode: 'player:' + target.id, x: Math.floor(target.x), y: Math.floor(target.y) };
+    if (d > 3.5) goal = { mode: 'player:' + activeTarget.id, x: Math.floor(activeTarget.x), y: Math.floor(activeTarget.y) };
   } else if (turretValid) {
     const d = Math.hypot(turret.x - p.x, turret.y - p.y);
     aim = { x: turret.x, y: turret.y, spread: 0.04 };
