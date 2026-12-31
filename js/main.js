@@ -281,6 +281,7 @@ const touchEl = {
 };
 
 function updateTouchHud() {
+  if (!touchEl.root) return;
   if (!hasTouch) { touchEl.root.hidden = true; return; }
   touchEl.root.hidden = inLobby || game.phase === 'over';
   const building = game.phase === 'build';
@@ -296,7 +297,7 @@ function updateTouchHud() {
   }
 }
 
-if (hasTouch) {
+if (hasTouch && touchEl.root && touchEl.joy) {
   const maxR = 36;
   const setJoy = (clientX, clientY) => {
     let dx = clientX - touch.joyCx, dy = clientY - touch.joyCy;
