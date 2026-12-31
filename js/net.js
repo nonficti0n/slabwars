@@ -23,6 +23,7 @@ const NET = {
 };
 
 const PEER_OPTS = {
+  debug: 3,
   config: {
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
@@ -157,9 +158,9 @@ function netHost() {
 
   peer.on('connection', conn => {
     netStatus('Player connecting...');
-    conn.on('error', err => netStatus('Host conn error: ' + err.message));
+    conn.on('error', err => netStatus('Host conn error: ' + err.message + ' (type: ' + err.type + ')'));
     conn.on('iceStateChanged', state => {
-      if (state === 'failed' || state === 'disconnected') netStatus('ICE ' + state + ' (host)');
+      if (state === 'failed' || state === 'disconnected' || state === 'closed') netStatus('ICE ' + state + ' (host)');
     });
     conn.on('open', () => attachHostConn(conn.peer, conn));
     conn.on('data', data => handleHostData(conn, data));
