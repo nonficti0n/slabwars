@@ -1,0 +1,314 @@
+// Input, HUD and main loop
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const hud = {
+  phase: document.getElementById('phase'),
+  timer: document.getElementById('timer'),
+  palette: document.getElementById('palette'),
+  budget: document.getElementById('budget'),
+  team: document.getElementById('team'),
+  overlay: document.getElementById('overlay'),
+};
+
+let game = createGame();
+let view;
+let inLobby = true;
+const ui = { hover: null, mouse: { x: 0, y: 0 }, button: -1, lastPaint: null, overlayShown: false, buildMode: false };
+const keys = new Set();
+
+const lobbyEl = {
+  root: document.getElementById('lobby'),
+  menu: document.getElementById('lobbyMenu'),
+  room: document.getElementById('lobbyRoom'),
+  code: document.getElementById('roomCode'),
+  slots: document.getElementById('slotList'),
+  status: document.getElementById('netStatus'),
+  btnStart: document.getElementById('btnStart'),
+  joinInput: document.getElementById('joinInput'),
+};
+
+function renderLobby() {
+  lobbyEl.root.hidden = !inLobby;
+  const inRoom = NET.mode !== 'solo';
+  lobbyEl.menu.hidden = inRoom;
+  lobbyEl.room.hidden = !inRoom;
+  lobbyEl.code.textContent = NET.code || '----';
+  lobbyEl.btnStart.hidden = NET.mode !== 'host';
+  const labels = ['Blue 1', 'Blue 2', 'Red 1', 'Red 2'];
+  if (NET.mode === 'client' && !NET.joined) {
+    lobbyEl.slots.innerHTML = `<div style="color:#94a3b8;text-align:center">Connecting to room...</div>`;
+    return;
+  }
+  lobbyEl.slots.innerHTML = NET.slots.map((s, i) => {
+    const color = i < 2 ? TEAMS[0].color : TEAMS[1].color;
+    let who = 'Bot';
+    if (s === 'host') who = 'Host (You)';
+    else if (s === 'you') who = 'You';
+    else if (s) who = 'Player';
+    return `<div style="margin:3px 0"><b style="color:${color}">${labels[i]}:</b> ${who}</div>`;
+  }).join('');
+}
+
+NET.onStatus = msg => { lobbyEl.status.textContent = msg; };
+NET.onLobbyChange = renderLobby;
+NET.onMatchStart = data => {
+  inLobby = false;
+  lobbyEl.root.hidden = true;
+  hud.overlay.hidden = true;
+  ui.overlayShown = false;
+  ui.buildMode = false;
+  game = createGame(data.humanSlots);
+  game.localId = NET.slot;
+  if (data.tiles) {
+    data.tiles.forEach((s, i) => deserializeTile(game.tiles[i], s));
+  }
+  if (data.snap) applySnapshot(game, data.snap);
+};
+NET.onSnapshot = snap => {
+  if (NET.mode === 'client') applySnapshot(game, snap);
+};
+NET.onDisconnect = () => {
+  inLobby = true;
+  netCleanup();
+  renderLobby();
+};
+
+document.getElementById('btnSolo').onclick = () => {
+  netCleanup();
+  inLobby = false;
+  lobbyEl.root.hidden = true;
+  doReset();
+};
+document.getElementById('btnHost').onclick = () => { netHost(); renderLobby(); };
+document.getElementById('btnJoin').onclick = () => { netJoin(lobbyEl.joinInput.value); renderLobby(); };
+lobbyEl.joinInput.addEventListener('keydown', e => { if (e.key === 'Enter') { netJoin(lobbyEl.joinInput.value); renderLobby(); } });
+document.getElementById('btnLeave').onclick = () => { netCleanup(); lobbyEl.status.textContent = ''; renderLobby(); };
+lobbyEl.btnStart.onclick = () => {
+  inLobby = false;
+  lobbyEl.root.hidden = true;
+  doReset();
+};
+renderLobby();
+
+function localPlayer() { return game.players.find(p => p.id === game.localId); }
+
+function resize() {
+  const availW = window.innerWidth - 10;
+  const availH = window.innerHeight - document.getElementById('hud').offsetHeight - 30;
+  view = computeView(canvas, availW, availH);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Palette
+const slots = {};
+for (const type of BLOCK_ORDER) {
+  const def = BLOCKS[type];
+  const el = document.createElement('div');
+  el.className = 'slot';
+  el.innerHTML = `<span class="key">${def.key}</span><span class="sw" style="background:${def.color}"></span>${def.name} <b>${def.cost}</b>`;
+  el.onclick = () => {
+    localPlayer().selected = type;
+    if (game.phase === 'battle') ui.buildMode = true;
+  };
+  hud.palette.appendChild(el);
+  slots[type] = el;
+}
+
+function updateHud() {
+  const p = localPlayer();
+  const building = game.phase === 'build';
+  hud.palette.style.display = game.phase === 'over' ? 'none' : 'flex';
+  for (const type of BLOCK_ORDER) {
+    slots[type].classList.toggle('sel', p.selected === type);
+    slots[type].classList.toggle('poor', p.budget < BLOCKS[type].cost);
+  }
+  if (building) hud.budget.textContent = `💰 ${p.budget}`;
+  else hud.budget.textContent = `💰 ${p.budget}  ·  ` +
+    (p.alive ? `HP ${Math.ceil(p.hp)}` : `Respawn ${Math.ceil(p.respawnT)}s`) +
+    `  ·  Blue ${Math.ceil(game.cores[0].hp)} / Red ${Math.ceil(game.cores[1].hp)}` +
+    (game.phase === 'battle' ? (ui.buildMode ? '  ·  [B] BUILD' : '  ·  [B] FIGHT') : '');
+  const tot = Math.ceil(game.timeLeft);
+  hud.timer.textContent = building ? tot : `${Math.floor(tot / 60)}:${String(tot % 60).padStart(2, '0')}`;
+  hud.timer.classList.toggle('low', game.timeLeft <= 10);
+  hud.phase.textContent = building ? 'BUILD' : game.phase === 'battle' ? 'BATTLE' : 'GAME OVER';
+  hud.phase.style.background = building ? '#2563eb' : '#dc2626';
+  hud.team.textContent = `FPS ${Math.round(ui.fps || 0)} (worst gap ${Math.round(ui.slowMs || 0)} ms)`;
+  hud.team.style.color = '#8a93a5';
+}
+
+function doReset() {
+  if (NET.mode === 'client') return; // only host resets
+  const humanSlots = NET.mode === 'host' ? NET.slots.map(s => !!s) : [true, false, false, false];
+  game = createGame(humanSlots);
+  game.localId = 0;
+  hud.overlay.hidden = true;
+  ui.overlayShown = false;
+  ui.buildMode = false;
+  if (NET.mode === 'host') netHostStartMatch(game);
+}
+
+// Mouse
+function canvasPos(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * canvas.width / r.width, y: (e.clientY - r.top) * canvas.height / r.height };
+}
+function applyTool(tile) {
+  if (!tile) return;
+  const key = tile.x + ',' + tile.y;
+  if (ui.lastPaint === key) return;
+  ui.lastPaint = key;
+  const p = localPlayer();
+  if (game.phase === 'build') {
+    if (ui.button === 0) {
+      if (NET.mode === 'client') netSendAction('place', { tx: tile.x, ty: tile.y, block: p.selected });
+      else placeBlock(game, p, tile.x, tile.y, p.selected);
+    } else if (ui.button === 2) {
+      if (NET.mode === 'client') netSendAction('remove', { tx: tile.x, ty: tile.y });
+      else removeBlock(game, p, tile.x, tile.y);
+    }
+  } else if (game.phase === 'battle' && ui.buildMode) {
+    if (ui.button === 0) {
+      if (NET.mode === 'client') netSendAction('place', { tx: tile.x, ty: tile.y, block: p.selected });
+      else placeBlock(game, p, tile.x, tile.y, p.selected);
+    }
+  }
+}
+canvas.addEventListener('mousemove', e => {
+  ui.mouse = canvasPos(e);
+  ui.hover = pickTile(game, view, ui.mouse.x, ui.mouse.y);
+  if (ui.button >= 0) applyTool(ui.hover);
+});
+canvas.addEventListener('mousedown', e => {
+  ui.mouse = canvasPos(e);
+  ui.hover = pickTile(game, view, ui.mouse.x, ui.mouse.y);
+  ui.button = e.button;
+  ui.lastPaint = null;
+  if (game.phase === 'battle' && e.button === 2) {
+    if (ui.buildMode) { ui.buildMode = false; return; }
+    if (NET.mode === 'client') netSendAction('melee', {});
+    else tryMelee(game, localPlayer());
+  }
+  applyTool(ui.hover);
+});
+window.addEventListener('mouseup', () => { ui.button = -1; ui.lastPaint = null; });
+canvas.addEventListener('mouseleave', () => { ui.hover = null; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const p = localPlayer();
+  const i = BLOCK_ORDER.indexOf(p.selected);
+  p.selected = BLOCK_ORDER[(i + (e.deltaY > 0 ? 1 : -1) + BLOCK_ORDER.length) % BLOCK_ORDER.length];
+}, { passive: false });
+
+// Keyboard
+window.addEventListener('keydown', e => {
+  if (inLobby) return;
+  const k = e.key.toLowerCase();
+  keys.add(k);
+  const p = localPlayer();
+  if (k === ' ') {
+    e.preventDefault();
+    if (NET.mode === 'client') netSendAction('jump', {});
+    else jump(game, p);
+  }
+  for (const type of BLOCK_ORDER) if (BLOCKS[type].key === k) p.selected = type;
+  if (k === 'r') doReset();
+  if (k === 'f') {
+    if (NET.mode === 'client') netSendAction('melee', {});
+    else tryMelee(game, p);
+  }
+  if (k === 'b' && game.phase === 'battle') ui.buildMode = !ui.buildMode;
+});
+window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+window.addEventListener('blur', () => keys.clear());
+
+document.getElementById('endBuild').onclick = e => {
+  if (NET.mode !== 'client') game.timeLeft = 0;
+  e.target.blur();
+};
+document.getElementById('reset').onclick = e => { doReset(); e.target.blur(); };
+document.getElementById('overlayClose').onclick = () => { hud.overlay.hidden = true; };
+document.getElementById('overlayReset').onclick = doReset;
+
+// Shared host step so it keeps running smoothly even if the host tab is in the background
+function hostSimStep(dt) {
+  for (const slotStr of Object.keys(NET.remoteInputs)) {
+    const slot = Number(slotStr);
+    const rp = game.players[slot];
+    const inp = NET.remoteInputs[slot];
+    if (!rp || rp.bot || !inp) continue;
+    rp.aim = inp.aim;
+    rp.selected = inp.selected;
+    movePlayer(game, rp, inp.dx, inp.dy, dt);
+    if (game.phase === 'battle' && inp.shoot) tryShoot(game, rp);
+  }
+  updateGame(game, dt);
+  netHostTick(game, dt);
+}
+
+// Keep host simulation alive when its tab is hidden/throttled (important for 2-tab testing!)
+let bgLast = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  const dt = Math.min(0.05, (now - bgLast) / 1000);
+  bgLast = now;
+  if (document.hidden && !inLobby && NET.mode === 'host' && NET.started) {
+    hostSimStep(dt);
+  }
+}, 33);
+
+// Loop
+let last = performance.now();
+let lastSentKey = '';
+function frame(now) {
+  const rawDt = (now - last) / 1000;
+  const dt = Math.min(0.1, rawDt);
+  ui.fps = (ui.fps || 60) * 0.95 + (1 / Math.max(rawDt, 0.001)) * 0.05;
+  ui.slowMs = Math.max(ui.slowMs || 0, rawDt * 1000);
+  last = now;
+  const p = localPlayer();
+  if (!inLobby && p) {
+    const dx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+    const dy = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
+    p.aim = Math.atan2(ui.mouse.y - (view.oy + p.y * view.T - p.elev * view.lift - view.lift * 2), ui.mouse.x - (view.ox + p.x * view.T));
+    const wantsShoot = game.phase === 'battle' && !ui.buildMode && ui.button === 0;
+
+    if (NET.mode === 'client') {
+      // Client sends inputs immediately on change, or ~25/sec for aim updates
+      const inpKey = `${dx},${dy},${wantsShoot},${p.selected}`;
+      NET.inputAccum += dt;
+      if (inpKey !== lastSentKey || NET.inputAccum >= 0.04) {
+        lastSentKey = inpKey;
+        NET.inputAccum = 0;
+        netSendInput({ dx, dy, aim: p.aim, shoot: wantsShoot, selected: p.selected });
+      }
+      for (const e of game.effects) e.t -= dt;
+      game.effects = game.effects.filter(e => e.t > 0);
+    } else {
+      movePlayer(game, p, dx, dy, dt);
+      if (NET.mode === 'host') {
+        hostSimStep(dt);
+        if (wantsShoot) tryShoot(game, p);
+      } else {
+        updateGame(game, dt);
+        if (wantsShoot) tryShoot(game, p);
+      }
+    }
+  }
+  if (game.phase === 'over' && !ui.overlayShown) {
+    ui.overlayShown = true;
+    const w = game.winner;
+    document.getElementById('overlayTitle').textContent = w === -1 ? "It's a draw!" : `${TEAMS[w].name} team wins!`;
+    document.getElementById('overlayTitle').style.color = w === -1 ? '#fff' : TEAMS[w].color;
+    document.getElementById('overlayText').textContent = w === p.team ? 'Victory 🎉' : w === -1 ? 'Time ran out with equal core HP.' : 'Defeat. Build better walls!';
+    hud.overlay.hidden = false;
+  }
+
+  if (ui.mouse) ui.hover = ui.hover && pickTile(game, view, ui.mouse.x, ui.mouse.y);
+  render(ctx, game, view, ui);
+  updateHud();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
