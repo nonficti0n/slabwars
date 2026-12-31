@@ -1,6 +1,6 @@
 // Game state and rules (no rendering / DOM here, so it can be networked later)
 
-function createGame(humanSlots = [true, false, false, false]) {
+function createGame(humanSlots = [true, false, false, false], fillAllBots = false, chars = ['rifle', 'rifle', 'rifle', 'rifle']) {
   const { COLS, ROWS } = CFG;
   const tiles = [];
   for (let i = 0; i < COLS * ROWS; i++) {
@@ -26,8 +26,8 @@ function createGame(humanSlots = [true, false, false, false]) {
   ];
   for (const team of g.spawns) for (const s of team) tileAt(g, s.x, s.y).reserved = true;
 
-  // If a team has at least one human player, do NOT add bots to that team (it starts empty).
-  // Teams with no human players get 2 bots so you can still test solo or 2v0.
+  // In online mode, a team with at least one human starts empty (no bot teammate).
+  // In solo mode (fillAllBots = true), all empty slots get bots so you have a teammate!
   const blueHasHuman = !!(humanSlots[0] || humanSlots[1]);
   const redHasHuman = !!(humanSlots[2] || humanSlots[3]);
   for (let id = 0; id < 4; id++) {
@@ -35,8 +35,8 @@ function createGame(humanSlots = [true, false, false, false]) {
     const slot = id % 2;
     const isHuman = !!humanSlots[id];
     const teamHasHuman = team === 0 ? blueHasHuman : redHasHuman;
-    if (isHuman || !teamHasHuman) {
-      g.players.push(makePlayer(g, id, team, slot, !isHuman));
+    if (isHuman || fillAllBots || !teamHasHuman) {
+      g.players.push(makePlayer(g, id, team, slot, !isHuman, chars[id] || 'rifle'));
     }
   }
   for (const p of g.players) if (p.bot) botBuild(g, p);
@@ -52,10 +52,10 @@ function addEffect(g, fx) {
   if (g.netEffects) g.netEffects.push(fx);
 }
 
-function makePlayer(g, id, team, slot, bot) {
+function makePlayer(g, id, team, slot, bot, char = 'rifle') {
   const sp = g.spawns[team][slot];
   return {
-    id, team, slot, bot, x: sp.x + 0.5, y: sp.y + 0.5, elev: 0, vz: 0,
+    id, team, slot, bot, char, x: sp.x + 0.5, y: sp.y + 0.5, elev: 0, vz: 0,
     budget: CFG.BUDGET, selected: 'wood', aim: team === 0 ? 0 : Math.PI,
     hp: CFG.PLAYER_HP, alive: true, respawnT: 0, shootCd: 0, meleeCd: 0,
     meleeT: 0, hitT: 0, revealT: 0, ready: false, ai: {},
