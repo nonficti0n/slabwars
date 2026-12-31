@@ -26,11 +26,19 @@ function createGame(humanSlots = [true, false, false, false]) {
   ];
   for (const team of g.spawns) for (const s of team) tileAt(g, s.x, s.y).reserved = true;
 
-  // 2v2: filled slots are human, empty slots are bots
-  g.players.push(makePlayer(g, 0, 0, 0, !humanSlots[0]));
-  g.players.push(makePlayer(g, 1, 0, 1, !humanSlots[1]));
-  g.players.push(makePlayer(g, 2, 1, 0, !humanSlots[2]));
-  g.players.push(makePlayer(g, 3, 1, 1, !humanSlots[3]));
+  // If a team has at least one human player, do NOT add bots to that team (it starts empty).
+  // Teams with no human players get 2 bots so you can still test solo or 2v0.
+  const blueHasHuman = !!(humanSlots[0] || humanSlots[1]);
+  const redHasHuman = !!(humanSlots[2] || humanSlots[3]);
+  for (let id = 0; id < 4; id++) {
+    const team = id < 2 ? 0 : 1;
+    const slot = id % 2;
+    const isHuman = !!humanSlots[id];
+    const teamHasHuman = team === 0 ? blueHasHuman : redHasHuman;
+    if (isHuman || !teamHasHuman) {
+      g.players.push(makePlayer(g, id, team, slot, !isHuman));
+    }
+  }
   for (const p of g.players) if (p.bot) botBuild(g, p);
   return g;
 }
@@ -50,7 +58,7 @@ function makePlayer(g, id, team, slot, bot) {
     id, team, slot, bot, x: sp.x + 0.5, y: sp.y + 0.5, elev: 0, vz: 0,
     budget: CFG.BUDGET, selected: 'wood', aim: team === 0 ? 0 : Math.PI,
     hp: CFG.PLAYER_HP, alive: true, respawnT: 0, shootCd: 0, meleeCd: 0,
-    meleeT: 0, hitT: 0, revealT: 0, ai: {},
+    meleeT: 0, hitT: 0, revealT: 0, ready: false, ai: {},
   };
 }
 
@@ -181,7 +189,9 @@ function removeBlock(g, p, x, y) {
 function updateGame(g, dt) {
   if (g.phase === 'build') {
     g.timeLeft -= dt;
-    if (g.timeLeft <= 0) { g.phase = 'battle'; g.timeLeft = CFG.BATTLE_TIME; }
+    const humans = g.players.filter(p => !p.bot);
+    const allReady = humans.length > 0 && humans.every(p => p.ready);
+    if (g.timeLeft <= 0 || allReady) { g.phase = 'battle'; g.timeLeft = CFG.BATTLE_TIME; }
     for (const p of g.players) if (p.bot) movePlayer(g, p, 0, 0, dt);
   } else if (g.phase === 'battle') {
     g.timeLeft -= dt;
