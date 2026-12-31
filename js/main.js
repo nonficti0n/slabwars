@@ -43,11 +43,16 @@ function renderLobby() {
   lobbyEl.slots.innerHTML = NET.slots.map((s, i) => {
     const color = i < 2 ? TEAMS[0].color : TEAMS[1].color;
     let who = 'Bot';
-    if (s === 'host') who = 'Host (You)';
+    if (s === 'host') who = i === NET.slot ? 'Host (You)' : 'Host';
     else if (s === 'you') who = 'You';
     else if (s) who = 'Player';
-    return `<div style="margin:3px 0"><b style="color:${color}">${labels[i]}:</b> ${who}</div>`;
+    const canSwitch = !s && (NET.mode === 'host' || (NET.mode === 'client' && NET.joined));
+    const btn = canSwitch ? `<button class="slotBtn" data-slot="${i}">Join</button>` : '';
+    return `<div class="slotRow"><span><b style="color:${color}">${labels[i]}:</b> ${who}</span>${btn}</div>`;
   }).join('');
+  lobbyEl.slots.querySelectorAll('.slotBtn').forEach(btn => {
+    btn.onclick = () => netSwitchSlot(Number(btn.dataset.slot));
+  });
 }
 
 NET.onStatus = msg => { lobbyEl.status.textContent = msg; };
@@ -146,7 +151,7 @@ function doReset() {
   if (NET.mode === 'client') return; // only host resets
   const humanSlots = NET.mode === 'host' ? NET.slots.map(s => !!s) : [true, false, false, false];
   game = createGame(humanSlots);
-  game.localId = 0;
+  game.localId = NET.mode === 'host' ? NET.slot : 0;
   hud.overlay.hidden = true;
   ui.overlayShown = false;
   ui.buildMode = false;
@@ -263,6 +268,123 @@ setInterval(() => {
   }
 }, 33);
 
+// Touch controls (auto-shown on touch devices)
+const hasTouch = window.matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+const touch = { dx: 0, dy: 0, removeMode: false, joyId: null, joyCx: 0, joyCy: 0, aimId: null };
+const touchEl = {
+  root: document.getElementById('touch'),
+  joy: document.getElementById('joy'),
+  knob: document.getElementById('joyKnob'),
+  mode: document.getElementById('tMode'),
+  alt: document.getElementById('tAlt'),
+  jump: document.getElementById('tJump'),
+};
+
+function updateTouchHud() {
+  if (!hasTouch) { touchEl.root.hidden = true; return; }
+  touchEl.root.hidden = inLobby || game.phase === 'over';
+  const building = game.phase === 'build';
+  touchEl.mode.hidden = building;
+  touchEl.mode.textContent = ui.buildMode ? 'Fight' : 'Build';
+  touchEl.mode.classList.toggle('active', ui.buildMode);
+  if (building) {
+    touchEl.alt.textContent = touch.removeMode ? 'Place' : 'Remove';
+    touchEl.alt.classList.toggle('active', touch.removeMode);
+  } else {
+    touchEl.alt.textContent = 'Melee';
+    touchEl.alt.classList.remove('active');
+  }
+}
+
+if (hasTouch) {
+  const maxR = 36;
+  const setJoy = (clientX, clientY) => {
+    let dx = clientX - touch.joyCx, dy = clientY - touch.joyCy;
+    const d = Math.hypot(dx, dy);
+    if (d > maxR) { dx = dx / d * maxR; dy = dy / d * maxR; }
+    touch.dx = d > 6 ? dx / maxR : 0;
+    touch.dy = d > 6 ? dy / maxR : 0;
+    touchEl.knob.style.transform = `translate(${dx}px, ${dy}px)`;
+  };
+  touchEl.joy.addEventListener('touchstart', e => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    const r = touchEl.joy.getBoundingClientRect();
+    touch.joyId = t.identifier;
+    touch.joyCx = r.left + r.width / 2;
+    touch.joyCy = r.top + r.height / 2;
+    setJoy(t.clientX, t.clientY);
+  }, { passive: false });
+  touchEl.joy.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) if (t.identifier === touch.joyId) setJoy(t.clientX, t.clientY);
+  }, { passive: false });
+  const endJoy = e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === touch.joyId) {
+        touch.joyId = null; touch.dx = 0; touch.dy = 0;
+        touchEl.knob.style.transform = '';
+      }
+    }
+  };
+  touchEl.joy.addEventListener('touchend', endJoy);
+  touchEl.joy.addEventListener('touchcancel', endJoy);
+
+  touchEl.jump.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (NET.mode === 'client') netSendAction('jump', {});
+    else jump(game, localPlayer());
+  }, { passive: false });
+
+  touchEl.alt.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (game.phase === 'build') touch.removeMode = !touch.removeMode;
+    else {
+      if (NET.mode === 'client') netSendAction('melee', {});
+      else tryMelee(game, localPlayer());
+    }
+  }, { passive: false });
+
+  touchEl.mode.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (game.phase === 'battle') ui.buildMode = !ui.buildMode;
+  }, { passive: false });
+
+  const touchToCanvas = t => {
+    const r = canvas.getBoundingClientRect();
+    return { x: (t.clientX - r.left) * canvas.width / r.width, y: (t.clientY - r.top) * canvas.height / r.height };
+  };
+  canvas.addEventListener('touchstart', e => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    touch.aimId = t.identifier;
+    ui.mouse = touchToCanvas(t);
+    ui.hover = pickTile(game, view, ui.mouse.x, ui.mouse.y);
+    ui.button = (game.phase === 'build' && touch.removeMode) ? 2 : 0;
+    ui.lastPaint = null;
+    applyTool(ui.hover);
+  }, { passive: false });
+  canvas.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === touch.aimId) {
+        ui.mouse = touchToCanvas(t);
+        ui.hover = pickTile(game, view, ui.mouse.x, ui.mouse.y);
+        applyTool(ui.hover);
+      }
+    }
+  }, { passive: false });
+  const endAim = e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === touch.aimId) {
+        touch.aimId = null; ui.button = -1; ui.lastPaint = null;
+      }
+    }
+  };
+  canvas.addEventListener('touchend', endAim);
+  canvas.addEventListener('touchcancel', endAim);
+}
+
 // Loop
 let last = performance.now();
 let lastSentKey = '';
@@ -274,8 +396,9 @@ function frame(now) {
   last = now;
   const p = localPlayer();
   if (!inLobby && p) {
-    const dx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
-    const dy = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
+    let dx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+    let dy = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
+    if (touch.dx || touch.dy) { dx = touch.dx; dy = touch.dy; }
     p.aim = Math.atan2(ui.mouse.y - (view.oy + p.y * view.T - p.elev * view.lift - view.lift * 2), ui.mouse.x - (view.ox + p.x * view.T));
     const wantsShoot = game.phase === 'battle' && !ui.buildMode && ui.button === 0;
 
@@ -313,6 +436,7 @@ function frame(now) {
   if (ui.mouse) ui.hover = ui.hover && pickTile(game, view, ui.mouse.x, ui.mouse.y);
   render(ctx, game, view, ui);
   updateHud();
+  updateTouchHud();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
