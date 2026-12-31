@@ -11,6 +11,8 @@ const NET = {
   hostConn: null,        // client: DataConnection to host
   slot: 0,               // local player id (0..3)
   slots: ['host', null, null, null], // host lobby: 'host' | peerId | null (bot)
+  chars: ['rifle', 'rifle', 'rifle', 'rifle'], // character per slot
+  myChar: 'rifle',
   remoteInputs: {},      // host: slot -> { dx, dy, aim, shoot, selected }
   started: false,
   sendAccum: 0,
@@ -76,11 +78,13 @@ function netCleanup() {
   NET.joined = false;
   NET.slot = 0;
   NET.slots = ['host', null, null, null];
+  NET.chars = ['rifle', 'rifle', 'rifle', 'rifle'];
+  NET.myChar = 'rifle';
   NET.started = false;
 }
 
 function sendStartTo(sendFn, g, humanSlots) {
-  sendFn({ type: 'start', humanSlots });
+  sendFn({ type: 'start', humanSlots, chars: NET.chars.slice() });
   const tiles = serializeAllTiles(g);
   const CHUNK = 20;
   for (let i = 0; i < tiles.length; i += CHUNK) {
@@ -274,7 +278,7 @@ function broadcast(msg) {
 }
 
 function broadcastLobby() {
-  broadcast({ type: 'lobby', slots: NET.slots.map(s => !!s) });
+  broadcast({ type: 'lobby', slots: NET.slots.map(s => !!s), chars: NET.chars.slice() });
   if (NET.onLobbyChange) NET.onLobbyChange();
 }
 
@@ -301,10 +305,17 @@ function handleHostData(conn, data) {
     if (Number.isInteger(target) && target >= 0 && target < 4 && NET.slots[target] === null && target !== slot) {
       NET.slots[slot] = null;
       NET.slots[target] = conn.peer;
+      NET.chars[target] = NET.chars[slot] || 'rifle';
+      NET.chars[slot] = 'rifle';
       NET.remoteInputs[target] = NET.remoteInputs[slot] || { dx: 0, dy: 0, aim: 0, shoot: false, selected: 'wood' };
       delete NET.remoteInputs[slot];
       info.slot = target;
-      if (conn.open) conn.send({ type: 'joined', slot: target, code: NET.code, slots: NET.slots.map(s => !!s) });
+      if (conn.open) conn.send({ type: 'joined', slot: target, code: NET.code, slots: NET.slots.map(s => !!s), chars: NET.chars.slice() });
+      broadcastLobby();
+    }
+  } else if (data.type === 'char') {
+    if (CHARS[data.char]) {
+      NET.chars[slot] = data.char;
       broadcastLobby();
     }
   } else if (data.type === 'act' && typeof game !== 'undefined') {
@@ -326,10 +337,12 @@ function handleClientData(data) {
     NET.joined = true;
     NET.slot = data.slot;
     NET.slots = data.slots.map((used, i) => (i === data.slot ? 'you' : (used ? 'peer' : null)));
+    if (data.chars) NET.chars = data.chars.slice();
     netStatus(`Joined as ${['Blue 1', 'Blue 2', 'Red 1', 'Red 2'][data.slot]} — waiting for host to start...`);
     if (NET.onLobbyChange) NET.onLobbyChange();
   } else if (data.type === 'lobby') {
     NET.slots = data.slots.map((used, i) => (i === NET.slot ? 'you' : (used ? 'peer' : null)));
+    if (data.chars) NET.chars = data.chars.slice();
     if (NET.onLobbyChange) NET.onLobbyChange();
   } else if (data.type === 'start') {
     NET.started = true;
@@ -378,11 +391,24 @@ function netSwitchSlot(target) {
     if (NET.slots[target] !== null || target === NET.slot) return;
     NET.slots[NET.slot] = null;
     NET.slots[target] = 'host';
+    NET.chars[target] = NET.myChar;
+    NET.chars[NET.slot] = 'rifle';
     NET.slot = target;
     broadcastLobby();
   } else if (NET.mode === 'client' && NET.joined && NET.hostConn && NET.hostConn.open) {
     if (NET.slots[target] !== null || target === NET.slot) return;
     NET.hostConn.send({ type: 'switch', slot: target });
+  }
+}
+
+function netSetChar(charId) {
+  if (!CHARS[charId]) return;
+  NET.myChar = charId;
+  NET.chars[NET.slot] = charId;
+  if (NET.mode === 'host') {
+    broadcastLobby();
+  } else if (NET.mode === 'client' && NET.joined && NET.hostConn && NET.hostConn.open) {
+    NET.hostConn.send({ type: 'char', char: charId });
   }
 }
 
@@ -428,7 +454,7 @@ function serializeSnapshot(g, dirtyCoords) {
       +p.x.toFixed(2), +p.y.toFixed(2), +p.elev.toFixed(2), +p.vz.toFixed(2),
       +p.hp.toFixed(1), p.alive ? 1 : 0, +p.respawnT.toFixed(2),
       +p.aim.toFixed(2), p.budget, p.selected,
-      +p.meleeT.toFixed(2), +p.hitT.toFixed(2), +p.revealT.toFixed(2), p.ready ? 1 : 0,
+      +p.meleeT.toFixed(2), +p.hitT.toFixed(2), +p.revealT.toFixed(2), p.ready ? 1 : 0, p.char || 'rifle',
     ]),
     projectiles: g.projectiles.map(pr => [+pr.x.toFixed(2), +pr.y.toFixed(2), +pr.z.toFixed(2), pr.team]),
     bombs: g.bombs.map(b => [
@@ -458,6 +484,7 @@ function applySnapshot(g, snap) {
     if (p.id !== g.localId) p.selected = row[13];
     p.meleeT = row[14]; p.hitT = row[15]; p.revealT = row[16];
     p.ready = !!row[17];
+    p.char = row[18] || 'rifle';
   }
   g.projectiles = snap.projectiles.map(([x, y, z, team]) => ({ x, y, z, team }));
   g.bombs = snap.bombs.map(([x0, y0, tx, ty, x, y, z, t, dur, team]) => ({ x0, y0, tx, ty, x, y, z, t, dur, team }));
