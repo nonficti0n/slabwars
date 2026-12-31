@@ -79,6 +79,17 @@ function netCleanup() {
   NET.started = false;
 }
 
+function sendStartTo(sendFn, g, humanSlots) {
+  sendFn({ type: 'start', humanSlots });
+  const tiles = serializeAllTiles(g);
+  const CHUNK = 20;
+  for (let i = 0; i < tiles.length; i += CHUNK) {
+    sendFn({ type: 'tiles', clear: i === 0, chunk: tiles.slice(i, i + CHUNK) });
+  }
+  if (tiles.length === 0) sendFn({ type: 'tiles', clear: true, chunk: [] });
+  sendFn(serializeSnapshot(g, []));
+}
+
 function attachHostConn(peerId, conn) {
   const freeSlot = NET.slots.findIndex(s => s === null);
   if (freeSlot === -1) {
@@ -93,7 +104,7 @@ function attachHostConn(peerId, conn) {
   conn.send({ type: 'joined', slot: freeSlot, code: NET.code, slots: NET.slots.map(s => !!s) });
   broadcastLobby();
   if (NET.started && NET.onMatchStart) {
-    conn.send({ type: 'start', humanSlots: NET.slots.map(s => !!s), tiles: serializeAllTiles(game), snap: serializeSnapshot(game, []) });
+    sendStartTo(msg => { if (conn.open) conn.send(msg); }, game, NET.slots.map(s => !!s));
   }
 }
 
@@ -269,7 +280,7 @@ function broadcastLobby() {
 function netHostStartMatch(g) {
   NET.started = true;
   const humanSlots = NET.slots.map(s => !!s);
-  broadcast({ type: 'start', humanSlots, tiles: serializeAllTiles(g), snap: serializeSnapshot(g, []) });
+  sendStartTo(broadcast, g, humanSlots);
 }
 
 function handleHostData(conn, data) {
@@ -302,14 +313,36 @@ function handleClientData(data) {
     NET.joined = true;
     NET.slot = data.slot;
     NET.slots = data.slots.map((used, i) => (i === data.slot ? 'you' : (used ? 'peer' : null)));
+    netStatus(`Joined as ${['Blue 1', 'Blue 2', 'Red 1', 'Red 2'][data.slot]} — waiting for host to start...`);
     if (NET.onLobbyChange) NET.onLobbyChange();
   } else if (data.type === 'lobby') {
     NET.slots = data.slots.map((used, i) => (i === NET.slot ? 'you' : (used ? 'peer' : null)));
     if (NET.onLobbyChange) NET.onLobbyChange();
   } else if (data.type === 'start') {
     NET.started = true;
-    if (NET.onMatchStart) NET.onMatchStart(data);
+    try {
+      if (NET.onMatchStart) NET.onMatchStart(data);
+    } catch (err) {
+      netStatus('Start error: ' + err.message);
+    }
+  } else if (data.type === 'tiles') {
+    if (typeof game !== 'undefined') {
+      if (data.clear) for (const t of game.tiles) { t.layers = []; t.floor = null; }
+      for (const [x, y, s] of data.chunk) {
+        const t = tileAt(game, x, y);
+        if (t) deserializeTile(t, s);
+      }
+    }
   } else if (data.type === 'snap') {
+    // Safety net: if a snapshot arrives before 'start' (or 'start' was dropped), enter the match anyway
+    if (!NET.started) {
+      NET.started = true;
+      try {
+        if (NET.onMatchStart) NET.onMatchStart({ humanSlots: NET.slots.map(s => !!s) });
+      } catch (err) {
+        netStatus('Snap start error: ' + err.message);
+      }
+    }
     if (NET.onSnapshot) NET.onSnapshot(data);
   }
 }
