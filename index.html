@@ -52,6 +52,10 @@
   #lobby input { background: #1b1f27; color: #eee; border: 1px solid #444c5c; border-radius: 6px; padding: 7px 10px; font-size: 16px; width: 90px; text-transform: uppercase; text-align: center; letter-spacing: 3px; }
   #roomCode { font-size: 32px; font-weight: 800; letter-spacing: 6px; color: #facc15; margin: 8px 0; }
   #slotList { text-align: left; background: #1b1f27; border-radius: 6px; padding: 10px 14px; margin: 12px 0; font-size: 14px; }
+  .charRow { display: flex; gap: 8px; justify-content: center; margin: 10px 0 6px; }
+  .charBtn { flex: 1; padding: 8px 10px; border-radius: 7px; border: 2px solid #333a48; background: #1b1f27; color: #e2e8f0; cursor: pointer; text-align: center; }
+  .charBtn.sel { border-color: #facc15; background: #2a2f1c; }
+  .charBtn small { display: block; font-size: 10px; color: #94a3b8; margin-top: 2px; }
   #netStatus { font-size: 12px; color: #94a3b8; min-height: 16px; margin-top: 8px; }
   .primary { background: #2563eb; border-color: #3b82f6; font-weight: 600; }
   .primary:hover { background: #1d4ed8; }
@@ -94,9 +98,13 @@
         </div>
       </div>
       <div id="lobbyRoom" hidden>
-        <div>Room Code</div>
-        <div id="roomCode">----</div>
+        <div id="roomCodeWrap">
+          <div>Room Code</div>
+          <div id="roomCode">----</div>
+        </div>
         <div id="slotList"></div>
+        <div style="font-size:12px;color:#94a3b8;margin-top:8px">Character</div>
+        <div id="charPicker" class="charRow"></div>
         <div class="row">
           <button id="btnStart" class="primary" hidden>Start Match</button>
           <button id="btnLeave">Back</button>
@@ -109,17 +117,17 @@
     <div class="box">
       <h2 id="overlayTitle"></h2>
       <p id="overlayText"></p>
-      <button id="overlayClose">Keep looking</button>
+      <button id="overlayClose">Main menu</button>
       <button id="overlayReset">Play again</button>
     </div>
   </div>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="js/config.js?v=5"></script>
-  <script src="js/combat.js?v=5"></script>
-  <script src="js/bots.js?v=5"></script>
-  <script src="js/state.js?v=5"></script>
-  <script src="js/net.js?v=5"></script>
-  <script src="js/render.js?v=5"></script>
-  <script src="js/main.js?v=5"></script>
+  <script src="js/config.js?v=6"></script>
+  <script src="js/combat.js?v=6"></script>
+  <script src="js/bots.js?v=6"></script>
+  <script src="js/state.js?v=6"></script>
+  <script src="js/net.js?v=6"></script>
+  <script src="js/render.js?v=6"></script>
+  <script src="js/main.js?v=6"></script>
 </body>
 </html>
