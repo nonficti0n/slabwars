@@ -295,6 +295,17 @@ function handleHostData(conn, data) {
       shoot: !!data.shoot,
       selected: BLOCKS[data.selected] ? data.selected : 'wood',
     };
+  } else if (data.type === 'switch') {
+    const target = Number(data.slot);
+    if (Number.isInteger(target) && target >= 0 && target < 4 && NET.slots[target] === null && target !== slot) {
+      NET.slots[slot] = null;
+      NET.slots[target] = conn.peer;
+      NET.remoteInputs[target] = NET.remoteInputs[slot] || { dx: 0, dy: 0, aim: 0, shoot: false, selected: 'wood' };
+      delete NET.remoteInputs[slot];
+      info.slot = target;
+      if (conn.open) conn.send({ type: 'joined', slot: target, code: NET.code, slots: NET.slots.map(s => !!s) });
+      broadcastLobby();
+    }
   } else if (data.type === 'act' && typeof game !== 'undefined') {
     const p = game.players[slot];
     if (!p || p.bot) return;
@@ -356,6 +367,20 @@ function netSendInput(input) {
 function netSendAction(act, extra) {
   if (NET.mode === 'client' && NET.hostConn && NET.hostConn.open) {
     NET.hostConn.send({ type: 'act', act, ...extra });
+  }
+}
+
+function netSwitchSlot(target) {
+  if (!Number.isInteger(target) || target < 0 || target >= 4) return;
+  if (NET.mode === 'host') {
+    if (NET.slots[target] !== null || target === NET.slot) return;
+    NET.slots[NET.slot] = null;
+    NET.slots[target] = 'host';
+    NET.slot = target;
+    broadcastLobby();
+  } else if (NET.mode === 'client' && NET.joined && NET.hostConn && NET.hostConn.open) {
+    if (NET.slots[target] !== null || target === NET.slot) return;
+    NET.hostConn.send({ type: 'switch', slot: target });
   }
 }
 
