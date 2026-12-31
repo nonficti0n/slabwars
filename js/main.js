@@ -145,6 +145,16 @@ function updateHud() {
   hud.phase.style.background = building ? '#2563eb' : '#dc2626';
   hud.team.textContent = `FPS ${Math.round(ui.fps || 0)} (worst gap ${Math.round(ui.slowMs || 0)} ms)`;
   hud.team.style.color = '#8a93a5';
+  const readyBtn = document.getElementById('endBuild');
+  readyBtn.hidden = !building;
+  if (building && p) {
+    const humans = game.players.filter(pl => !pl.bot);
+    const done = humans.filter(pl => pl.ready).length;
+    readyBtn.textContent = humans.length > 1
+      ? `${p.ready ? 'Ready ✓' : 'Ready'} (${done}/${humans.length})`
+      : (p.ready ? 'Ready ✓' : 'Ready');
+    readyBtn.classList.toggle('ready-on', !!p.ready);
+  }
 }
 
 function doReset() {
@@ -223,7 +233,6 @@ window.addEventListener('keydown', e => {
     else jump(game, p);
   }
   for (const type of BLOCK_ORDER) if (BLOCKS[type].key === k) p.selected = type;
-  if (k === 'r') doReset();
   if (k === 'f') {
     if (NET.mode === 'client') netSendAction('melee', {});
     else tryMelee(game, p);
@@ -234,10 +243,13 @@ window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 window.addEventListener('blur', () => keys.clear());
 
 document.getElementById('endBuild').onclick = e => {
-  if (NET.mode !== 'client') game.timeLeft = 0;
+  const p = localPlayer();
+  if (game.phase === 'build' && p) {
+    if (NET.mode === 'client') netSendAction('ready', { ready: !p.ready });
+    else p.ready = !p.ready;
+  }
   e.target.blur();
 };
-document.getElementById('reset').onclick = e => { doReset(); e.target.blur(); };
 document.getElementById('overlayClose').onclick = () => { hud.overlay.hidden = true; };
 document.getElementById('overlayReset').onclick = doReset;
 
@@ -245,7 +257,7 @@ document.getElementById('overlayReset').onclick = doReset;
 function hostSimStep(dt) {
   for (const slotStr of Object.keys(NET.remoteInputs)) {
     const slot = Number(slotStr);
-    const rp = game.players[slot];
+    const rp = game.players.find(pl => pl.id === slot);
     const inp = NET.remoteInputs[slot];
     if (!rp || rp.bot || !inp) continue;
     rp.aim = inp.aim;
