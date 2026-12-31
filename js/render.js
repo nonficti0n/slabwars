@@ -275,10 +275,19 @@ function drawPlayer(ctx, g, p, view, isLocal) {
   ctx.fillRect(cx - r * 0.75, gy - bodyH, r * 1.5, bodyH);
   ctx.beginPath(); ctx.arc(cx, gy - bodyH, r, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = isLocal ? '#fff' : '#000'; ctx.lineWidth = 2; ctx.stroke();
-  // aim indicator
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(cx, gy - bodyH);
-  ctx.lineTo(cx + Math.cos(p.aim) * r * 1.5, gy - bodyH + Math.sin(p.aim) * r * 1.5); ctx.stroke();
+  // aim indicator (shotgun has a wider dark barrel)
+  if (p.char === 'shotgun') {
+    ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(cx, gy - bodyH);
+    ctx.lineTo(cx + Math.cos(p.aim) * r * 1.4, gy - bodyH + Math.sin(p.aim) * r * 1.4); ctx.stroke();
+    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx, gy - bodyH);
+    ctx.lineTo(cx + Math.cos(p.aim) * r * 1.45, gy - bodyH + Math.sin(p.aim) * r * 1.45); ctx.stroke();
+  } else {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(cx, gy - bodyH);
+    ctx.lineTo(cx + Math.cos(p.aim) * r * 1.5, gy - bodyH + Math.sin(p.aim) * r * 1.5); ctx.stroke();
+  }
   if (p.meleeT > 0) {
     ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(cx, gy - bodyH * 0.5, CFG.MELEE_RANGE * T * 0.8, p.aim - 0.9, p.aim + 0.9); ctx.stroke();
