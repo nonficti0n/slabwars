@@ -23,7 +23,6 @@ const NET = {
 };
 
 const PEER_OPTS = {
-  debug: 3,
   config: {
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
@@ -340,7 +339,14 @@ function deserializeTile(dst, s) {
 }
 
 function serializeAllTiles(g) {
-  return g.tiles.map(serializeTile);
+  const out = [];
+  for (let y = 0; y < CFG.ROWS; y++) {
+    for (let x = 0; x < CFG.COLS; x++) {
+      const t = tileAt(g, x, y);
+      if (t && (t.layers.length || t.floor)) out.push([x, y, serializeTile(t)]);
+    }
+  }
+  return out;
 }
 
 function serializeSnapshot(g, dirtyCoords) {
