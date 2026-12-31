@@ -72,15 +72,22 @@ function damageFloor(g, x, y, dmg, attackerId) {
 function tryShoot(g, p) {
   if (!p.alive || p.shootCd > 0 || g.phase !== 'battle') return;
   if (!isGrounded(g, p)) return; // no shooting mid-jump (keeps 2-high walls meaningful)
-  p.shootCd = CFG.SHOT_CD * (p.bot ? CFG.BOT_CD_MULT : 1);
+  const ch = CHARS[p.char] || CHARS.rifle;
+  p.shootCd = ch.cd * (p.bot ? CFG.BOT_CD_MULT : 1);
   p.revealT = 1;
-  const cx = Math.cos(p.aim), cy = Math.sin(p.aim);
-  g.projectiles.push({
-    x: p.x + cx * 0.3, y: p.y + cy * 0.3, vx: cx * CFG.SHOT_SPEED, vy: cy * CFG.SHOT_SPEED,
-    z: p.elev + CFG.SHOT_HEIGHT, zMax: p.elev + CFG.SHOT_MAX_Z,
-    slope: (Math.random() * 2 - 1) * CFG.SHOT_SPREAD, // vertical dispersion (levels per tile)
-    team: p.team, owner: p.id, dist: 0,
-  });
+  const n = ch.pellets;
+  for (let i = 0; i < n; i++) {
+    const off = n > 1 ? ((i / (n - 1)) - 0.5) * 2 * ch.spreadAng : 0;
+    const ang = p.aim + off;
+    const cx = Math.cos(ang), cy = Math.sin(ang);
+    g.projectiles.push({
+      x: p.x + cx * 0.3, y: p.y + cy * 0.3, vx: cx * ch.speed, vy: cy * ch.speed,
+      z: p.elev + CFG.SHOT_HEIGHT, zMax: p.elev + CFG.SHOT_MAX_Z,
+      slope: (Math.random() * 2 - 1) * CFG.SHOT_SPREAD, // vertical dispersion (levels per tile)
+      dmg: ch.dmg, maxDist: ch.range, speed: ch.speed,
+      team: p.team, owner: p.id, dist: 0,
+    });
+  }
 }
 
 function tryMelee(g, p) {
@@ -110,21 +117,24 @@ function tryMelee(g, p) {
 function updateProjectiles(g, dt) {
   const keep = [];
   outer: for (const pr of g.projectiles) {
-    const total = CFG.SHOT_SPEED * dt, steps = Math.ceil(total / 0.1);
+    const spd = pr.speed || CFG.SHOT_SPEED;
+    const dmg = pr.dmg || CFG.SHOT_DMG;
+    const maxDist = pr.maxDist || CFG.SHOT_RANGE;
+    const total = spd * dt, steps = Math.ceil(total / 0.1);
     for (let s = 0; s < steps; s++) {
       pr.x += pr.vx * dt / steps; pr.y += pr.vy * dt / steps; pr.dist += total / steps;
       pr.z = Math.min(pr.zMax, pr.z + pr.slope * (total / steps));
       const tx = Math.floor(pr.x), ty = Math.floor(pr.y), t = tileAt(g, tx, ty);
-      if (!t || pr.z < 0 || pr.dist > CFG.SHOT_RANGE) continue outer; // left the map, hit ground, or out of range
+      if (!t || pr.z < 0 || pr.dist > maxDist) continue outer; // left the map, hit ground, or out of range
       if (t.core >= 0) {
-        if (t.core !== pr.team) damageCore(g, t.core, CFG.SHOT_DMG);
+        if (t.core !== pr.team) damageCore(g, t.core, dmg);
         addEffect(g, { kind: 'hit', x: pr.x, y: pr.y, z: pr.z, t: 0.15 });
         continue outer;
       }
       const idx = Math.floor(pr.z);
       if (idx < t.layers.length && !(tx === pr.srcX && ty === pr.srcY)) {
         // your own team's blocks stop shots but are not damaged
-        if (t.layers[idx].team !== pr.team) damageLayer(g, tx, ty, idx, CFG.SHOT_DMG, pr.owner);
+        if (t.layers[idx].team !== pr.team) damageLayer(g, tx, ty, idx, dmg, pr.owner);
         addEffect(g, { kind: 'hit', x: pr.x, y: pr.y, z: pr.z, t: 0.15 });
         continue outer;
       }
@@ -132,7 +142,7 @@ function updateProjectiles(g, dt) {
         if (!q.alive || q.team === pr.team) continue;
         if (Math.hypot(q.x - pr.x, q.y - pr.y) > CFG.PLAYER_RADIUS + 0.1) continue;
         if (pr.z < q.elev - 0.5 || pr.z > q.elev + 2) continue; // player is ~2 levels tall
-        damagePlayer(g, q, CFG.SHOT_DMG, pr.owner);
+        damagePlayer(g, q, dmg, pr.owner);
         addEffect(g, { kind: 'hit', x: pr.x, y: pr.y, z: pr.z, t: 0.15 });
         continue outer;
       }
