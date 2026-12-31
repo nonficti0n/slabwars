@@ -61,7 +61,11 @@ NET.onMatchStart = data => {
   game = createGame(data.humanSlots);
   game.localId = NET.slot;
   if (data.tiles) {
-    data.tiles.forEach((s, i) => deserializeTile(game.tiles[i], s));
+    for (const t of game.tiles) { t.layers = []; t.floor = null; }
+    for (const [x, y, s] of data.tiles) {
+      const t = tileAt(game, x, y);
+      if (t) deserializeTile(t, s);
+    }
   }
   if (data.snap) applySnapshot(game, data.snap);
 };
