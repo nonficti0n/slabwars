@@ -21,6 +21,8 @@
   button { background: #2a303c; color: #eee; border: 1px solid #444c5c; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
   button:hover { background: #343b4a; }
   .spacer { flex: 1; }
+  button.ready-on { background: #16a34a; border-color: #22c55e; font-weight: 700; }
+  button.ready-on:hover { background: #15803d; }
   #game { display: block; margin: 0 auto; cursor: crosshair; touch-action: none; }
   #help { position: fixed; bottom: 6px; left: 0; right: 0; text-align: center; font-size: 12px; color: #8a93a5; pointer-events: none; }
   .slotRow { display: flex; align-items: center; justify-content: space-between; margin: 5px 0; gap: 10px; }
@@ -63,8 +65,7 @@
     <div id="budget"></div>
     <div class="spacer"></div>
     <div id="team"></div>
-    <button id="endBuild">End build ▶</button>
-    <button id="reset">Reset (R)</button>
+    <button id="endBuild">Ready</button>
   </div>
   <canvas id="game"></canvas>
   <div id="help">BUILD: WASD move · Space jump · Left click place (drag) · Right click remove · 1-7 / wheel select &nbsp;|&nbsp; BATTLE: Left click shoot · Right click / F melee · B toggle build mode</div>
@@ -113,12 +114,12 @@
     </div>
   </div>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="js/config.js?v=4"></script>
-  <script src="js/combat.js?v=4"></script>
-  <script src="js/bots.js?v=4"></script>
-  <script src="js/state.js?v=4"></script>
-  <script src="js/net.js?v=4"></script>
-  <script src="js/render.js?v=4"></script>
-  <script src="js/main.js?v=4"></script>
+  <script src="js/config.js?v=5"></script>
+  <script src="js/combat.js?v=5"></script>
+  <script src="js/bots.js?v=5"></script>
+  <script src="js/state.js?v=5"></script>
+  <script src="js/net.js?v=5"></script>
+  <script src="js/render.js?v=5"></script>
+  <script src="js/main.js?v=5"></script>
 </body>
 </html>
