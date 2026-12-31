@@ -22,6 +22,24 @@ const NET = {
   onDisconnect: null,
 };
 
+const PEER_OPTS = {
+  config: {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      {
+        urls: [
+          'turn:openrelay.metered.ca:80',
+          'turn:openrelay.metered.ca:443',
+          'turn:openrelay.metered.ca:443?transport=tcp',
+        ],
+        username: 'openrelayproject',
+        credential: 'openrelayproject',
+      },
+    ],
+  },
+};
+
 function genRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let out = '';
@@ -128,8 +146,8 @@ function netHost() {
     };
   }
 
-  // Also open PeerJS using default STUN/TURN config for real online play
-  const peer = new Peer(peerIdFor(code));
+  // Also open PeerJS with STUN + free Open Relay TURN servers for PC-to-phone / cross-NAT play
+  const peer = new Peer(peerIdFor(code), PEER_OPTS);
   NET.peer = peer;
 
   peer.on('open', () => {
@@ -163,7 +181,7 @@ function netJoinPeerJS(code) {
     netStatus('PeerJS failed to load. Check your internet connection.');
     return;
   }
-  const peer = new Peer();
+  const peer = new Peer(undefined, PEER_OPTS);
   NET.peer = peer;
 
   peer.on('open', () => {
