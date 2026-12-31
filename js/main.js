@@ -14,6 +14,7 @@ const hud = {
 let game = createGame();
 let view;
 let inLobby = true;
+let soloLobby = false;
 const ui = { hover: null, mouse: { x: 0, y: 0 }, button: -1, lastPaint: null, overlayShown: false, buildMode: false };
 const keys = new Set();
 
@@ -21,20 +22,38 @@ const lobbyEl = {
   root: document.getElementById('lobby'),
   menu: document.getElementById('lobbyMenu'),
   room: document.getElementById('lobbyRoom'),
+  codeWrap: document.getElementById('roomCodeWrap'),
   code: document.getElementById('roomCode'),
   slots: document.getElementById('slotList'),
+  chars: document.getElementById('charPicker'),
   status: document.getElementById('netStatus'),
   btnStart: document.getElementById('btnStart'),
   joinInput: document.getElementById('joinInput'),
 };
 
+function renderCharPicker() {
+  lobbyEl.chars.innerHTML = CHAR_ORDER.map(id => {
+    const ch = CHARS[id];
+    const sel = NET.myChar === id ? ' sel' : '';
+    return `<button class="charBtn${sel}" data-char="${id}"><b>${ch.name}</b><small>${ch.desc}</small></button>`;
+  }).join('');
+  lobbyEl.chars.querySelectorAll('.charBtn').forEach(btn => {
+    btn.onclick = () => {
+      netSetChar(btn.dataset.char);
+      renderLobby();
+    };
+  });
+}
+
 function renderLobby() {
   lobbyEl.root.hidden = !inLobby;
-  const inRoom = NET.mode !== 'solo';
+  const inRoom = NET.mode !== 'solo' || soloLobby;
   lobbyEl.menu.hidden = inRoom;
   lobbyEl.room.hidden = !inRoom;
+  lobbyEl.codeWrap.hidden = soloLobby;
   lobbyEl.code.textContent = NET.code || '----';
-  lobbyEl.btnStart.hidden = NET.mode !== 'host';
+  lobbyEl.btnStart.hidden = !(soloLobby || NET.mode === 'host');
+  renderCharPicker();
   const labels = ['Blue 1', 'Blue 2', 'Red 1', 'Red 2'];
   if (NET.mode === 'client' && !NET.joined) {
     lobbyEl.slots.innerHTML = `<div style="color:#94a3b8;text-align:center">Connecting to room...</div>`;
@@ -43,15 +62,30 @@ function renderLobby() {
   lobbyEl.slots.innerHTML = NET.slots.map((s, i) => {
     const color = i < 2 ? TEAMS[0].color : TEAMS[1].color;
     let who = 'Bot';
-    if (s === 'host') who = i === NET.slot ? 'Host (You)' : 'Host';
+    if (soloLobby) who = i === NET.slot ? 'You' : 'Bot';
+    else if (s === 'host') who = i === NET.slot ? 'Host (You)' : 'Host';
     else if (s === 'you') who = 'You';
     else if (s) who = 'Player';
-    const canSwitch = !s && (NET.mode === 'host' || (NET.mode === 'client' && NET.joined));
+    const chName = (CHARS[NET.chars[i]] || CHARS.rifle).name;
+    const tag = (who !== 'Bot') ? ` <span style="color:#94a3b8;font-size:12px">(${chName})</span>` : '';
+    const canSwitch = soloLobby ? (i !== NET.slot) : (!s && (NET.mode === 'host' || (NET.mode === 'client' && NET.joined)));
     const btn = canSwitch ? `<button class="slotBtn" data-slot="${i}">Join</button>` : '';
-    return `<div class="slotRow"><span><b style="color:${color}">${labels[i]}:</b> ${who}</span>${btn}</div>`;
+    return `<div class="slotRow"><span><b style="color:${color}">${labels[i]}:</b> ${who}${tag}</span>${btn}</div>`;
   }).join('');
   lobbyEl.slots.querySelectorAll('.slotBtn').forEach(btn => {
-    btn.onclick = () => netSwitchSlot(Number(btn.dataset.slot));
+    btn.onclick = () => {
+      const target = Number(btn.dataset.slot);
+      if (soloLobby) {
+        NET.slots[NET.slot] = null;
+        NET.chars[NET.slot] = 'rifle';
+        NET.slot = target;
+        NET.slots[target] = 'host';
+        NET.chars[target] = NET.myChar;
+        renderLobby();
+      } else {
+        netSwitchSlot(target);
+      }
+    };
   });
 }
 
@@ -59,11 +93,12 @@ NET.onStatus = msg => { lobbyEl.status.textContent = msg; };
 NET.onLobbyChange = renderLobby;
 NET.onMatchStart = data => {
   inLobby = false;
+  soloLobby = false;
   lobbyEl.root.hidden = true;
   hud.overlay.hidden = true;
   ui.overlayShown = false;
   ui.buildMode = false;
-  game = createGame(data.humanSlots);
+  game = createGame(data.humanSlots, false, data.chars || NET.chars);
   game.localId = NET.slot;
   if (data.tiles) {
     for (const t of game.tiles) { t.layers = []; t.floor = null; }
@@ -85,14 +120,14 @@ NET.onDisconnect = () => {
 
 document.getElementById('btnSolo').onclick = () => {
   netCleanup();
-  inLobby = false;
-  lobbyEl.root.hidden = true;
-  doReset();
+  soloLobby = true;
+  lobbyEl.status.textContent = 'Pick your team and character, then start!';
+  renderLobby();
 };
-document.getElementById('btnHost').onclick = () => { netHost(); renderLobby(); };
-document.getElementById('btnJoin').onclick = () => { netJoin(lobbyEl.joinInput.value); renderLobby(); };
-lobbyEl.joinInput.addEventListener('keydown', e => { if (e.key === 'Enter') { netJoin(lobbyEl.joinInput.value); renderLobby(); } });
-document.getElementById('btnLeave').onclick = () => { netCleanup(); lobbyEl.status.textContent = ''; renderLobby(); };
+document.getElementById('btnHost').onclick = () => { soloLobby = false; netHost(); renderLobby(); };
+document.getElementById('btnJoin').onclick = () => { soloLobby = false; netJoin(lobbyEl.joinInput.value); renderLobby(); };
+lobbyEl.joinInput.addEventListener('keydown', e => { if (e.key === 'Enter') { soloLobby = false; netJoin(lobbyEl.joinInput.value); renderLobby(); } });
+document.getElementById('btnLeave').onclick = () => { soloLobby = false; netCleanup(); lobbyEl.status.textContent = ''; renderLobby(); };
 lobbyEl.btnStart.onclick = () => {
   inLobby = false;
   lobbyEl.root.hidden = true;
@@ -159,9 +194,12 @@ function updateHud() {
 
 function doReset() {
   if (NET.mode === 'client') return; // only host resets
-  const humanSlots = NET.mode === 'host' ? NET.slots.map(s => !!s) : [true, false, false, false];
-  game = createGame(humanSlots);
-  game.localId = NET.mode === 'host' ? NET.slot : 0;
+  const isSolo = NET.mode === 'solo';
+  const humanSlots = isSolo
+    ? [0, 1, 2, 3].map(i => i === NET.slot)
+    : NET.slots.map(s => !!s);
+  game = createGame(humanSlots, isSolo, NET.chars);
+  game.localId = NET.slot;
   hud.overlay.hidden = true;
   ui.overlayShown = false;
   ui.buildMode = false;
@@ -250,7 +288,15 @@ document.getElementById('endBuild').onclick = e => {
   }
   e.target.blur();
 };
-document.getElementById('overlayClose').onclick = () => { hud.overlay.hidden = true; };
+document.getElementById('overlayClose').onclick = () => {
+  hud.overlay.hidden = true;
+  ui.overlayShown = false;
+  inLobby = true;
+  soloLobby = false;
+  netCleanup();
+  lobbyEl.status.textContent = '';
+  renderLobby();
+};
 document.getElementById('overlayReset').onclick = doReset;
 
 // Shared host step so it keeps running smoothly even if the host tab is in the background
