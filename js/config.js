@@ -61,3 +61,17 @@ const TEAMS = [
   { name: 'Blue', color: '#3b82f6', tint: 'rgba(59,130,246,0.13)' },
   { name: 'Red',  color: '#ef4444', tint: 'rgba(239,68,68,0.13)' },
 ];
+
+const CHARS = {
+  rifle: {
+    name: 'Rifle',
+    desc: 'Fast, accurate single shot',
+    dmg: 20, cd: 0.35, pellets: 1, spreadAng: 0, range: 20, speed: 14,
+  },
+  shotgun: {
+    name: 'Shotgun',
+    desc: '5-pellet spread, strong up close',
+    dmg: 11, cd: 0.85, pellets: 5, spreadAng: 0.3, range: 9, speed: 13,
+  },
+};
+const CHAR_ORDER = ['rifle', 'shotgun'];
