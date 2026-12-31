@@ -113,8 +113,9 @@ function detachHostConn(peerId) {
   if (!info) return;
   NET.slots[info.slot] = null;
   delete NET.remoteInputs[info.slot];
-  if (typeof game !== 'undefined' && game.players[info.slot]) {
-    game.players[info.slot].bot = true;
+  if (typeof game !== 'undefined') {
+    const dp = game.players.find(pl => pl.id === info.slot);
+    if (dp) dp.bot = true;
   }
   delete NET.conns[peerId];
   broadcastLobby();
@@ -307,12 +308,13 @@ function handleHostData(conn, data) {
       broadcastLobby();
     }
   } else if (data.type === 'act' && typeof game !== 'undefined') {
-    const p = game.players[slot];
+    const p = game.players.find(pl => pl.id === slot);
     if (!p || p.bot) return;
     if (data.act === 'jump') jump(game, p);
     else if (data.act === 'melee') tryMelee(game, p);
     else if (data.act === 'place') { if (placeBlock(game, p, data.tx, data.ty, data.block)) netHostFlush(game); }
     else if (data.act === 'remove') { if (removeBlock(game, p, data.tx, data.ty)) netHostFlush(game); }
+    else if (data.act === 'ready' && game.phase === 'build') { p.ready = !!data.ready; netHostFlush(game); }
   }
 }
 
@@ -426,7 +428,7 @@ function serializeSnapshot(g, dirtyCoords) {
       +p.x.toFixed(2), +p.y.toFixed(2), +p.elev.toFixed(2), +p.vz.toFixed(2),
       +p.hp.toFixed(1), p.alive ? 1 : 0, +p.respawnT.toFixed(2),
       +p.aim.toFixed(2), p.budget, p.selected,
-      +p.meleeT.toFixed(2), +p.hitT.toFixed(2), +p.revealT.toFixed(2),
+      +p.meleeT.toFixed(2), +p.hitT.toFixed(2), +p.revealT.toFixed(2), p.ready ? 1 : 0,
     ]),
     projectiles: g.projectiles.map(pr => [+pr.x.toFixed(2), +pr.y.toFixed(2), +pr.z.toFixed(2), pr.team]),
     bombs: g.bombs.map(b => [
@@ -447,7 +449,7 @@ function applySnapshot(g, snap) {
     g.cores[i].hitT = c[1];
   });
   for (const row of snap.players) {
-    const p = g.players[row[0]];
+    const p = g.players.find(pl => pl.id === row[0]);
     if (!p) continue;
     p.team = row[1]; p.slot = row[2]; p.bot = !!row[3];
     p.x = row[4]; p.y = row[5]; p.elev = row[6]; p.vz = row[7];
@@ -455,6 +457,7 @@ function applySnapshot(g, snap) {
     p.aim = row[11]; p.budget = row[12];
     if (p.id !== g.localId) p.selected = row[13];
     p.meleeT = row[14]; p.hitT = row[15]; p.revealT = row[16];
+    p.ready = !!row[17];
   }
   g.projectiles = snap.projectiles.map(([x, y, z, team]) => ({ x, y, z, team }));
   g.bombs = snap.bombs.map(([x0, y0, tx, ty, x, y, z, t, dur, team]) => ({ x0, y0, tx, ty, x, y, z, t, dur, team }));
