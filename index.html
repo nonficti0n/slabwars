@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SlabWars</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #1b1f27; color: #eee; font-family: system-ui, sans-serif; overflow: hidden; user-select: none; }
+  #hud { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: #11141a; border-bottom: 2px solid #2a303c; }
+  #phase { font-weight: 700; letter-spacing: 1px; padding: 4px 10px; border-radius: 6px; background: #2563eb; }
+  #timer { font-size: 26px; font-weight: 700; min-width: 50px; text-align: center; }
+  #timer.low { color: #f87171; }
+  #palette { display: flex; gap: 4px; }
+  .slot { display: flex; align-items: center; gap: 5px; padding: 4px 6px; border: 2px solid #333a48; border-radius: 6px; cursor: pointer; font-size: 12px; }
+  .slot.sel { border-color: #facc15; background: #2a2f1c; }
+  .slot.poor { opacity: 0.4; }
+  .sw { width: 16px; height: 16px; border-radius: 3px; border: 1px solid #000; }
+  .key { color: #999; font-size: 11px; }
+  #budget { font-weight: 600; }
+  #team { font-weight: 700; }
+  button { background: #2a303c; color: #eee; border: 1px solid #444c5c; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+  button:hover { background: #343b4a; }
+  .spacer { flex: 1; }
+  #game { display: block; margin: 0 auto; cursor: crosshair; }
+  #help { position: fixed; bottom: 6px; left: 0; right: 0; text-align: center; font-size: 12px; color: #8a93a5; pointer-events: none; }
+  #overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: flex; align-items: center; justify-content: center; z-index: 20; }
+  #overlay[hidden], #lobby[hidden] { display: none; }
+  #overlay .box, #lobby .box { background: #11141a; border: 2px solid #2a303c; border-radius: 10px; padding: 24px 32px; text-align: center; min-width: 300px; }
+  #lobby { position: fixed; inset: 0; background: rgba(11,14,20,0.88); display: flex; align-items: center; justify-content: center; z-index: 30; }
+  #lobby h1 { margin: 0 0 8px; font-size: 28px; }
+  #lobby .sub { color: #8a93a5; font-size: 13px; margin: 0 0 18px; }
+  #lobby .row { display: flex; gap: 8px; justify-content: center; margin: 10px 0; }
+  #lobby input { background: #1b1f27; color: #eee; border: 1px solid #444c5c; border-radius: 6px; padding: 7px 10px; font-size: 16px; width: 90px; text-transform: uppercase; text-align: center; letter-spacing: 3px; }
+  #roomCode { font-size: 32px; font-weight: 800; letter-spacing: 6px; color: #facc15; margin: 8px 0; }
+  #slotList { text-align: left; background: #1b1f27; border-radius: 6px; padding: 10px 14px; margin: 12px 0; font-size: 14px; }
+  #netStatus { font-size: 12px; color: #94a3b8; min-height: 16px; margin-top: 8px; }
+  .primary { background: #2563eb; border-color: #3b82f6; font-weight: 600; }
+  .primary:hover { background: #1d4ed8; }
+</style>
+</head>
+<body>
+  <div id="hud">
+    <div id="phase">BUILD</div>
+    <div id="timer">90</div>
+    <div id="palette"></div>
+    <div id="budget"></div>
+    <div class="spacer"></div>
+    <div id="team"></div>
+    <button id="endBuild">End build ▶</button>
+    <button id="reset">Reset (R)</button>
+  </div>
+  <canvas id="game"></canvas>
+  <div id="help">BUILD: WASD move · Space jump · Left click place (drag) · Right click remove · 1-7 / wheel select &nbsp;|&nbsp; BATTLE: Left click shoot · Right click / F melee · B toggle build mode</div>
+  <div id="lobby">
+    <div class="box">
+      <h1>SlabWars</h1>
+      <p class="sub">Top-down 2v2 build &amp; battle</p>
+      <div id="lobbyMenu">
+        <div class="row">
+          <button id="btnSolo" class="primary">Play Solo (vs Bots)</button>
+        </div>
+        <div class="row">
+          <button id="btnHost">Host Online Room</button>
+        </div>
+        <div class="row">
+          <input id="joinInput" maxlength="4" placeholder="CODE">
+          <button id="btnJoin">Join Room</button>
+        </div>
+      </div>
+      <div id="lobbyRoom" hidden>
+        <div>Room Code</div>
+        <div id="roomCode">----</div>
+        <div id="slotList"></div>
+        <div class="row">
+          <button id="btnStart" class="primary" hidden>Start Match</button>
+          <button id="btnLeave">Back</button>
+        </div>
+      </div>
+      <div id="netStatus"></div>
+    </div>
+  </div>
+  <div id="overlay" hidden>
+    <div class="box">
+      <h2 id="overlayTitle"></h2>
+      <p id="overlayText"></p>
+      <button id="overlayClose">Keep looking</button>
+      <button id="overlayReset">Play again</button>
+    </div>
+  </div>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/combat.js"></script>
+  <script src="js/bots.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/net.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
