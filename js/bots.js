@@ -182,7 +182,7 @@ function botTryBuild(g, p, dt, activeTarget) {
   }
 
   // 2. Place a Mortar behind cover when rich and on own side
-  if (inOwnHalf && distMyCore >= 3 && distMyCore <= 10 && p.budget >= 48) {
+  if (inOwnHalf && distMyCore >= 3 && distMyCore <= 10 && p.budget >= 96) {
     if (countTeamStructures(g, p.team, 'mortar') < 2) {
       const dir = p.team === 0 ? -1 : 1;
       for (const [ox, oy] of [[dir, 0], [dir, 1], [dir, -1], [0, 1], [0, -1]]) {
@@ -195,7 +195,7 @@ function botTryBuild(g, p, dt, activeTarget) {
   }
 
   // 3. Place a Turret on a clear tile (or atop a 1-high block) when rich
-  if (p.budget >= 28 && countTeamStructures(g, p.team, 'turret') < 3) {
+  if (p.budget >= 56 && countTeamStructures(g, p.team, 'turret') < 3) {
     const dir = p.team === 0 ? 1 : -1;
     const offsets = [[dir, 0], [0, -1], [0, 1], [dir, -1], [dir, 1]];
     for (const [ox, oy] of offsets) {
@@ -209,7 +209,7 @@ function botTryBuild(g, p, dt, activeTarget) {
   }
 
   // 4. Tactical trap (Mud / Spike) near own core when an enemy approaches
-  if (activeTarget && distMyCore <= 9 && p.budget >= 4) {
+  if (activeTarget && distMyCore <= 9 && p.budget >= 6) {
     const ang = Math.atan2(activeTarget.y - p.y, activeTarget.x - p.x);
     const tx = Math.floor(p.x + Math.cos(ang) * 1.4);
     const ty = Math.floor(p.y + Math.sin(ang) * 1.4);
