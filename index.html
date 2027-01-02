@@ -57,8 +57,17 @@
   #lobby input:focus { outline: none; border-color: #60a5fa; box-shadow: 0 0 0 3px rgba(96,165,250,0.2); }
   #roomCode { font-size: 34px; font-weight: 900; letter-spacing: 6px; color: #fde047; margin: 6px 0; text-shadow: 0 0 16px rgba(250,204,21,0.35); }
   #slotList { text-align: left; background: rgba(10,14,22,0.75); border: 1px solid #263042; border-radius: 10px; padding: 10px 14px; margin: 14px 0; font-size: 14px; }
-  .charRow { display: flex; gap: 8px; justify-content: center; margin: 10px 0 6px; }
-  .charBtn { flex: 1; padding: 10px 12px; border-radius: 10px; border: 1.5px solid #2b364a; background: rgba(15,23,42,0.85); color: #e2e8f0; cursor: pointer; text-align: center; }
+  .charRow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 6px; }
+  .charBtn { padding: 9px 10px; border-radius: 10px; border: 1.5px solid #2b364a; background: rgba(15,23,42,0.85); color: #e2e8f0; cursor: pointer; text-align: center; }
+  #respawnBig { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 15; font-size: 160px; font-weight: 900; color: rgba(255,255,255,0.92); text-shadow: 0 6px 32px rgba(0,0,0,0.75); }
+  #respawnBig[hidden] { display: none; }
+  @keyframes respawnPop {
+    0%   { opacity: 0; transform: scale(1.35); }
+    20%  { opacity: 1; transform: scale(1); }
+    75%  { opacity: 0.9; transform: scale(0.95); }
+    100% { opacity: 0; transform: scale(0.8); }
+  }
+  #respawnBig.pop { animation: respawnPop 0.95s ease-out forwards; }
   .charBtn:hover { border-color: #475569; background: rgba(30,41,59,0.95); }
   .charBtn.sel { border-color: #facc15; background: linear-gradient(180deg, rgba(250,204,21,0.16), rgba(161,98,7,0.1)); box-shadow: 0 0 12px rgba(250,204,21,0.18); }
   .charBtn small { display: block; font-size: 10px; color: #94a3b8; margin-top: 3px; font-weight: 500; }
@@ -78,6 +87,7 @@
     <button id="endBuild">Ready</button>
   </div>
   <canvas id="game"></canvas>
+  <div id="respawnBig" hidden></div>
   <div id="help">BUILD: WASD move · Space jump · Left click place (drag) · Right click remove · 2-8 / wheel select &nbsp;|&nbsp; BATTLE: 1 weapon · 2-8 build · Left click shoot/place · Right click back to gun</div>
   <div id="touch" hidden>
     <div id="joy"><div id="joyKnob"></div></div>
@@ -128,12 +138,12 @@
     </div>
   </div>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="js/config.js?v=8"></script>
-  <script src="js/combat.js?v=8"></script>
-  <script src="js/bots.js?v=8"></script>
-  <script src="js/state.js?v=8"></script>
-  <script src="js/net.js?v=8"></script>
-  <script src="js/render.js?v=8"></script>
-  <script src="js/main.js?v=8"></script>
+  <script src="js/config.js?v=9"></script>
+  <script src="js/combat.js?v=9"></script>
+  <script src="js/bots.js?v=9"></script>
+  <script src="js/state.js?v=9"></script>
+  <script src="js/net.js?v=9"></script>
+  <script src="js/render.js?v=9"></script>
+  <script src="js/main.js?v=9"></script>
 </body>
 </html>
