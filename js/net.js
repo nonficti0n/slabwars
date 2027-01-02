@@ -297,6 +297,7 @@ function handleHostData(conn, data) {
       dx: Number(data.dx) || 0,
       dy: Number(data.dy) || 0,
       aim: Number(data.aim) || 0,
+      aimDist: Number(data.aimDist) || 0,
       shoot: !!data.shoot,
       selected: BLOCKS[data.selected] ? data.selected : 'wood',
     };
