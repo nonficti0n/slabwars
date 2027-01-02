@@ -436,14 +436,16 @@ function render(ctx, g, view, ui) {
 
 function drawBlock(ctx, px, py, T, lift, level, type, hpFrac = 1, meta = null, gx = 0, gy = 0) {
   const def = BLOCKS[type];
-  const top = py - (level + 1) * lift;
+  const hUnits = def.tall ? CFG.MAX_HEIGHT : 1;
+  const wallH = hUnits * lift;
+  const top = py - (level + hUnits) * lift;
 
   // Front face (vertical shaded wall)
-  const frontGrad = ctx.createLinearGradient(px, top + T, px, top + T + lift);
+  const frontGrad = ctx.createLinearGradient(px, top + T, px, top + T + wallH);
   frontGrad.addColorStop(0, def.side);
   frontGrad.addColorStop(1, '#1d222b');
   ctx.fillStyle = frontGrad;
-  ctx.fillRect(px, top + T, T, lift);
+  ctx.fillRect(px, top + T, T, wallH);
 
   // Subtle ambient occlusion line between stacked layers
   ctx.fillStyle = 'rgba(0,0,0,0.28)';
@@ -514,7 +516,7 @@ function drawBlock(ctx, px, py, T, lift, level, type, hpFrac = 1, meta = null, g
     ctx.fillStyle = type === 'turret' ? '#495464' : '#4a5244';
     ctx.fillRect(px, top, T, T);
     ctx.fillStyle = type === 'turret' ? '#2c3440' : '#2d3329';
-    ctx.fillRect(px, top + T, T, lift);
+    ctx.fillRect(px, top + T, T, wallH);
 
     // Corner armor bolts
     ctx.fillStyle = 'rgba(255,255,255,0.28)';
@@ -593,7 +595,7 @@ function drawBlock(ctx, px, py, T, lift, level, type, hpFrac = 1, meta = null, g
   // Damage cracks & wear
   if (hpFrac < 1) {
     ctx.fillStyle = `rgba(15,10,10,${(1 - hpFrac) * 0.34})`;
-    ctx.fillRect(px, top, T, T + lift);
+    ctx.fillRect(px, top, T, T + wallH);
     ctx.strokeStyle = 'rgba(15,18,24,0.75)';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -611,7 +613,7 @@ function drawBlock(ctx, px, py, T, lift, level, type, hpFrac = 1, meta = null, g
 
   ctx.strokeStyle = 'rgba(10,14,20,0.48)';
   ctx.lineWidth = 1;
-  ctx.strokeRect(px + 0.5, top + 0.5, T - 1, T + lift - 1);
+  ctx.strokeRect(px + 0.5, top + 0.5, T - 1, T + wallH - 1);
 }
 
 function drawFloorItem(ctx, px, py, T, lift, type, gx = 0, gy = 0) {
@@ -1127,7 +1129,7 @@ function drawPreview(ctx, g, view, p, ui) {
   const res = canPlace(g, p, x, y, p.selected);
   const level = def.stack ? t.layers.length : 0;
   const px = ox + x * T, py = oy + y * T;
-  const top = def.stack ? py - (level + 1) * lift : py;
+  const top = def.stack ? py - (level + (def.tall ? CFG.MAX_HEIGHT : 1)) * lift : py;
 
   ctx.save();
   ctx.globalAlpha = 0.55;
