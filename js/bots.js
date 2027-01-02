@@ -229,7 +229,31 @@ function botUpdate(g, p, dt) {
   if ((mx || my) && moved < 0.01) ai.stuck = (ai.stuck || 0) + dt; else ai.stuck = 0;
   if (ai.stuck > 0.6) { jump(g, p); ai.repath = 0; if (!action) action = 'shoot'; ai.stuck = 0; }
 
-  if (aim) p.aim = Math.atan2(aim.y - p.y, aim.x - p.x) + (Math.random() - 0.5) * aim.spread;
+  if (aim) {
+    p.aim = Math.atan2(aim.y - p.y, aim.x - p.x) + (Math.random() - 0.5) * aim.spread;
+    // Set aimDist so grenade launcher bots lob bombs directly onto the target instead of overshooting
+    p.aimDist = Math.hypot(aim.x - p.x, aim.y - p.y);
+  }
+  // Strafe side-to-side while shooting so bots aren't stationary easy targets
+  if (action === 'shoot' && aim && !mx && !my) {
+    ai.strafeT = (ai.strafeT || 0) - dt;
+    if (ai.strafeT <= 0 || !ai.strafeDir) {
+      ai.strafeDir = Math.random() < 0.5 ? -1 : 1;
+      ai.strafeT = 0.8 + Math.random() * 1.0;
+    }
+    const baseAng = Math.atan2(aim.y - p.y, aim.x - p.x);
+    const sx = -Math.sin(baseAng) * ai.strafeDir;
+    const sy = Math.cos(baseAng) * ai.strafeDir;
+    mx = sx;
+    my = sy;
+    // Flip direction if blocked on that side
+    const nextX = p.x + sx * 0.6, nextY = p.y + sy * 0.6;
+    if (footprintMaxHeight(g, nextX, nextY) > p.elev + 0.01) {
+      ai.strafeDir = -ai.strafeDir;
+      mx = -sx;
+      my = -sy;
+    }
+  }
   movePlayer(g, p, mx, my, dt);
   if (action === 'shoot') tryShoot(g, p);
 }
