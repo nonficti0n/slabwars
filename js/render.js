@@ -330,7 +330,7 @@ function render(ctx, g, view, ui) {
   for (const b of g.bombs) {
     const tx = ox + b.tx * T, ty = oy + b.ty * T;
     const u = Math.min(1, b.t / b.dur);
-    const R = CFG.MORTAR_RADIUS * T;
+    const R = (b.r || CFG.MORTAR_RADIUS) * T;
 
     // Danger area fill & outer dashed boundary
     ctx.fillStyle = `rgba(239,68,68,${0.08 + 0.16 * u})`;
@@ -793,6 +793,8 @@ function drawPlayer(ctx, g, p, view, isLocal) {
   const bob = Math.abs(Math.sin(anim.walk)) * anim.moving * T * 0.06;
 
   const isShotgun = p.char === 'shotgun';
+  const isSniper = p.char === 'sniper';
+  const isGrenade = p.char === 'grenade';
   const bodyH = lift * 1.95; // ~2 blocks tall visually
   const cos = Math.cos(p.aim), sin = Math.sin(p.aim);
   const facingUp = sin < -0.25;
@@ -856,6 +858,32 @@ function drawPlayer(ctx, g, p, view, isLocal) {
       ctx.fillRect(r * 0.72, -r * 0.22, r * 0.45, r * 0.44);
       ctx.fillStyle = '#090d14'; // wide muzzle
       ctx.fillRect(r * 1.56, -r * 0.22, r * 0.14, r * 0.44);
+    } else if (isSniper) {
+      // Long sleek sniper rifle with magnified scope & suppressor
+      ctx.fillStyle = '#1f2630';
+      ctx.fillRect(-r * 0.25, -r * 0.13, r * 0.55, r * 0.26);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(r * 0.22, -r * 0.14, r * 0.78, r * 0.28);
+      ctx.fillStyle = '#cbd5e1'; // extra-long barrel
+      ctx.fillRect(r * 0.98, -r * 0.06, r * 1.25, r * 0.12);
+      ctx.fillStyle = '#0f172a'; // suppressor / muzzle
+      ctx.fillRect(r * 2.1, -r * 0.09, r * 0.28, r * 0.18);
+      ctx.fillStyle = '#0f172a'; // long scope
+      ctx.fillRect(r * 0.35, -r * 0.22, r * 0.62, r * 0.14);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(r * 0.92, -r * 0.21, r * 0.07, r * 0.12);
+    } else if (isGrenade) {
+      // Chunky rotary grenade launcher with olive stock & amber drum
+      ctx.fillStyle = '#365314';
+      roundRectPath(ctx, -r * 0.22, -r * 0.2, r * 0.6, r * 0.4, 2);
+      ctx.fill();
+      ctx.fillStyle = '#1f2937'; // drum cylinder
+      ctx.beginPath(); ctx.arc(r * 0.56, 0, r * 0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#d97706'; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.fillStyle = '#374151'; // wide short tube
+      ctx.fillRect(r * 0.72, -r * 0.22, r * 0.72, r * 0.44);
+      ctx.fillStyle = '#090d14'; // wide bore muzzle
+      ctx.fillRect(r * 1.36, -r * 0.24, r * 0.14, r * 0.48);
     } else {
       // Sleek tactical assault rifle: stock, receiver, optic scope, slender barrel + muzzle brake
       ctx.fillStyle = '#1f2630';
@@ -1005,6 +1033,20 @@ function drawPlayer(ctx, g, p, view, isLocal) {
     ctx.fillRect(cx - headR * 0.16, headY - headR * 1.06, headR * 0.32, headR * 0.55);
     ctx.fillStyle = '#1e293b';
     roundRectPath(ctx, cx - headR * 0.72 + cos * headR * 0.18, headY - headR * 0.34, headR * 1.44, headR * 0.32, 3);
+    ctx.fill();
+  } else if (isSniper) {
+    // Sniper hood/scope headset band
+    ctx.fillStyle = '#0f172a';
+    roundRectPath(ctx, cx - headR * 0.68 + cos * headR * 0.2, headY - headR * 0.44, headR * 1.36, headR * 0.24, 3);
+    ctx.fill();
+    ctx.fillStyle = '#22d3ee';
+    ctx.beginPath(); ctx.arc(cx + cos * headR * 0.34, headY - headR * 0.32, headR * 0.18, 0, Math.PI * 2); ctx.fill();
+  } else if (isGrenade) {
+    // Grenadier amber-striped tactical helmet band
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(cx - headR * 0.85, headY - headR * 0.42, headR * 1.7, headR * 0.2);
+    ctx.fillStyle = '#1e293b';
+    roundRectPath(ctx, cx - headR * 0.6 + cos * headR * 0.18, headY - headR * 0.38, headR * 1.2, headR * 0.24, 3);
     ctx.fill();
   } else {
     // Tactical goggles resting on helmet front
