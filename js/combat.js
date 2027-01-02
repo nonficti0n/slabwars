@@ -75,6 +75,19 @@ function tryShoot(g, p) {
   const ch = CHARS[p.char] || CHARS.rifle;
   p.shootCd = ch.cd * (p.bot ? CFG.BOT_CD_MULT : 1);
   p.revealT = 1;
+  if (ch.launcher) {
+    // Lob an arcing AoE grenade toward aim point (clamped to launcher range)
+    const dist = Math.min(ch.range, Math.max(2, p.aimDist || ch.range * 0.7));
+    const tx = Math.max(0.5, Math.min(CFG.COLS - 0.5, p.x + Math.cos(p.aim) * dist));
+    const ty = Math.max(0.5, Math.min(CFG.ROWS - 0.5, p.y + Math.sin(p.aim) * dist));
+    g.bombs.push({
+      x0: p.x, y0: p.y, z0: p.elev + 1,
+      tx, ty, x: p.x, y: p.y, z: p.elev + 1,
+      t: 0, dur: ch.flight, arc: ch.arc, r: ch.radius, dmg: ch.dmg,
+      team: p.team, owner: p.id,
+    });
+    return;
+  }
   const n = ch.pellets;
   for (let i = 0; i < n; i++) {
     const off = n > 1 ? ((i / (n - 1)) - 0.5) * 2 * ch.spreadAng : 0;
@@ -285,7 +298,7 @@ function updateBombs(g, dt) {
     const u = Math.min(1, b.t / b.dur);
     b.x = b.x0 + (b.tx - b.x0) * u;
     b.y = b.y0 + (b.ty - b.y0) * u;
-    b.z = b.z0 * (1 - u) + CFG.MORTAR_ARC * 4 * u * (1 - u);
+    b.z = b.z0 * (1 - u) + (b.arc || CFG.MORTAR_ARC) * 4 * u * (1 - u);
     if (u < 1) { keep.push(b); continue; }
     explodeBomb(g, b);
   }
@@ -293,14 +306,15 @@ function updateBombs(g, dt) {
 }
 
 function explodeBomb(g, b) {
-  const r = CFG.MORTAR_RADIUS;
+  const r = b.r || CFG.MORTAR_RADIUS;
+  const baseDmg = b.dmg || CFG.MORTAR_DMG;
   addEffect(g, { kind: 'boom', x: b.tx, y: b.ty, z: 0.15, r, t: 0.45 });
   // Damage enemy players
   for (const q of g.players) {
     if (!q.alive || q.team === b.team) continue;
     const d = Math.hypot(q.x - b.tx, q.y - b.ty);
     if (d <= r + CFG.PLAYER_RADIUS) {
-      const dmg = CFG.MORTAR_DMG * (1 - 0.5 * Math.min(1, d / r));
+      const dmg = baseDmg * (1 - 0.5 * Math.min(1, d / r));
       damagePlayer(g, q, dmg, b.owner);
     }
   }
@@ -313,7 +327,7 @@ function explodeBomb(g, b) {
       const d = Math.hypot(x + 0.5 - b.tx, y + 0.5 - b.ty);
       if (d > r) continue;
       const t = tileAt(g, x, y);
-      const dmg = CFG.MORTAR_DMG * (1 - 0.4 * d / r);
+      const dmg = baseDmg * (1 - 0.4 * d / r);
       if (t.core >= 0 && t.core !== b.team && !coreHit[t.core]) {
         coreHit[t.core] = true;
         damageCore(g, t.core, dmg);
