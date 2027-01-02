@@ -145,9 +145,12 @@ function updateProjectiles(g, dt) {
         continue outer;
       }
       const idx = Math.floor(pr.z);
-      if (idx < t.layers.length && !(tx === pr.srcX && ty === pr.srcY)) {
+      const isTall = t.layers.length && BLOCKS[t.layers[0].type].tall;
+      const bh = isTall ? CFG.MAX_HEIGHT : t.layers.length;
+      if (idx < bh && !(tx === pr.srcX && ty === pr.srcY)) {
         // your own team's blocks stop shots but are not damaged
-        if (t.layers[idx].team !== pr.team) damageLayer(g, tx, ty, idx, dmg, pr.owner);
+        const hitIdx = isTall ? 0 : idx;
+        if (t.layers[hitIdx].team !== pr.team) damageLayer(g, tx, ty, hitIdx, dmg, pr.owner);
         addEffect(g, { kind: 'hit', x: pr.x, y: pr.y, z: pr.z, t: 0.15 });
         continue outer;
       }
@@ -271,14 +274,14 @@ function updateTurrets(g, dt) {
           g.projectiles.push({
             x: sx + cx * 0.4, y: sy + cy * 0.4,
             vx: cx * CFG.SHOT_SPEED, vy: cy * CFG.SHOT_SPEED,
-            z: l + CFG.SHOT_HEIGHT, zMax: l + CFG.SHOT_MAX_Z,
+            z: l + 1 + CFG.SHOT_HEIGHT, zMax: l + 1 + CFG.SHOT_MAX_Z,
             slope: (Math.random() * 2 - 1) * CFG.SHOT_SPREAD,
             team: b.team, owner: b.owner, dist: 0, srcX: x, srcY: y,
           });
         } else {
           b.cd = CFG.MORTAR_CD;
           g.bombs.push({
-            x0: sx, y0: sy, z0: l + 1,
+            x0: sx, y0: sy, z0: l + 2,
             tx: best.x, ty: best.y,
             x: sx, y: sy, z: l + 1,
             t: 0, dur: CFG.MORTAR_FLIGHT,
