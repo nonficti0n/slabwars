@@ -322,7 +322,6 @@ function handleHostData(conn, data) {
     const p = game.players.find(pl => pl.id === slot);
     if (!p || p.bot) return;
     if (data.act === 'jump') jump(game, p);
-    else if (data.act === 'melee') tryMelee(game, p);
     else if (data.act === 'place') { if (placeBlock(game, p, data.tx, data.ty, data.block)) netHostFlush(game); }
     else if (data.act === 'remove') { if (removeBlock(game, p, data.tx, data.ty)) netHostFlush(game); }
     else if (data.act === 'ready' && game.phase === 'build') { p.ready = !!data.ready; netHostFlush(game); }
@@ -454,7 +453,7 @@ function serializeSnapshot(g, dirtyCoords) {
       +p.x.toFixed(2), +p.y.toFixed(2), +p.elev.toFixed(2), +p.vz.toFixed(2),
       +p.hp.toFixed(1), p.alive ? 1 : 0, +p.respawnT.toFixed(2),
       +p.aim.toFixed(2), p.budget, p.selected,
-      +p.meleeT.toFixed(2), +p.hitT.toFixed(2), +p.revealT.toFixed(2), p.ready ? 1 : 0, p.char || 'rifle',
+      +p.meleeT.toFixed(2), +p.hitT.toFixed(2), +p.revealT.toFixed(2), p.ready ? 1 : 0, p.char || 'rifle', +(p.invulnT || 0).toFixed(2),
     ]),
     projectiles: g.projectiles.map(pr => [+pr.x.toFixed(2), +pr.y.toFixed(2), +pr.z.toFixed(2), pr.team, +Math.atan2(pr.vy, pr.vx).toFixed(2)]),
     bombs: g.bombs.map(b => [
@@ -485,6 +484,7 @@ function applySnapshot(g, snap) {
     p.meleeT = row[14]; p.hitT = row[15]; p.revealT = row[16];
     p.ready = !!row[17];
     p.char = row[18] || 'rifle';
+    p.invulnT = row[19] || 0;
   }
   g.projectiles = snap.projectiles.map(([x, y, z, team, ang]) => ({ x, y, z, team, ang: ang || 0 }));
   g.bombs = snap.bombs.map(([x0, y0, tx, ty, x, y, z, t, dur, team]) => ({ x0, y0, tx, ty, x, y, z, t, dur, team }));
