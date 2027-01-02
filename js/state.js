@@ -72,6 +72,7 @@ function heightAt(g, x, y) {
   const t = tileAt(g, x, y);
   if (!t) return 99;
   if (t.core >= 0) return CFG.CORE_LEVELS;
+  if (t.layers.length && BLOCKS[t.layers[0].type].tall) return CFG.MAX_HEIGHT;
   return t.layers.length;
 }
 
@@ -141,6 +142,7 @@ function canPlace(g, p, x, y, type, ignoreReach) {
   if (p.budget < def.cost) return { ok: false, reason: 'Not enough budget' };
   if (def.stack) {
     if (t.floor) return { ok: false, reason: 'Tile occupied' };
+    if (def.tall && t.layers.length > 0) return { ok: false, reason: 'Needs empty tile' };
     if (t.layers.length >= CFG.MAX_HEIGHT) return { ok: false, reason: 'Max height' };
     if (t.layers.length && BLOCKS[t.layers[t.layers.length - 1].type].noStackOn) return { ok: false, reason: 'Cannot stack here' };
     for (const pl of g.players) if (playerOverlapsTile(pl, x, y)) return { ok: false, reason: 'Player in the way' };
