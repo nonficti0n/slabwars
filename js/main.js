@@ -146,6 +146,35 @@ window.addEventListener('resize', resize);
 resize();
 
 // Palette
+// Palette: weapon slot (key 1) + block slots (keys 2-8)
+function drawWeaponIcon(ic, charId) {
+  ic.clearRect(0, 0, 22, 22);
+  ic.save();
+  ic.translate(11, 11);
+  ic.rotate(-0.4);
+  if (charId === 'shotgun') {
+    ic.fillStyle = '#78350f'; ic.fillRect(-9, -2, 6, 4);
+    ic.fillStyle = '#1f2937'; ic.fillRect(-4, -2.5, 13, 5);
+    ic.fillStyle = '#d97706'; ic.fillRect(0, -3, 5, 6);
+    ic.fillStyle = '#0f172a'; ic.fillRect(8, -2.8, 3, 5.6);
+  } else {
+    ic.fillStyle = '#334155'; ic.fillRect(-9, -1.8, 5, 3.6);
+    ic.fillStyle = '#475569'; ic.fillRect(-4, -2.2, 8, 4.4);
+    ic.fillStyle = '#cbd5e1'; ic.fillRect(4, -1.1, 6.5, 2.2);
+    ic.fillStyle = '#0f172a'; ic.fillRect(-2, -3.5, 3.5, 1.8);
+  }
+  ic.restore();
+}
+
+const weaponSlot = document.createElement('div');
+weaponSlot.className = 'slot';
+weaponSlot.innerHTML = `<span class="key">1</span><canvas class="sw-icon" width="22" height="22"></canvas><span class="sname">Gun</span>`;
+weaponSlot.onclick = () => {
+  if (game.phase === 'battle') ui.buildMode = false;
+};
+hud.palette.appendChild(weaponSlot);
+let lastWeaponChar = '';
+
 const slots = {};
 for (const type of BLOCK_ORDER) {
   const def = BLOCKS[type];
@@ -167,15 +196,22 @@ function updateHud() {
   const p = localPlayer();
   const building = game.phase === 'build';
   hud.palette.style.display = game.phase === 'over' ? 'none' : 'flex';
+  const charId = (p && p.char) || 'rifle';
+  if (charId !== lastWeaponChar) {
+    lastWeaponChar = charId;
+    drawWeaponIcon(weaponSlot.querySelector('.sw-icon').getContext('2d'), charId);
+    weaponSlot.querySelector('.sname').textContent = (CHARS[charId] || CHARS.rifle).name;
+  }
+  weaponSlot.style.display = building ? 'none' : 'flex';
+  weaponSlot.classList.toggle('sel', !building && !ui.buildMode);
   for (const type of BLOCK_ORDER) {
-    slots[type].classList.toggle('sel', p.selected === type);
+    slots[type].classList.toggle('sel', (building || ui.buildMode) && p.selected === type);
     slots[type].classList.toggle('poor', p.budget < BLOCKS[type].cost);
   }
   if (building) hud.budget.textContent = `💰 ${p.budget}`;
   else hud.budget.textContent = `💰 ${p.budget}  ·  ` +
-    (p.alive ? `HP ${Math.ceil(p.hp)}` : `Respawn ${Math.ceil(p.respawnT)}s`) +
-    `  ·  Blue ${Math.ceil(game.cores[0].hp)} / Red ${Math.ceil(game.cores[1].hp)}` +
-    (game.phase === 'battle' ? (ui.buildMode ? '  ·  [B] BUILD' : '  ·  [B] FIGHT') : '');
+    (p.alive ? `HP ${Math.ceil(p.hp)}${p.invulnT > 0 ? ` 🛡${Math.ceil(p.invulnT)}s` : ''}` : `Respawn ${Math.ceil(p.respawnT)}s`) +
+    `  ·  Blue ${Math.ceil(game.cores[0].hp)} / Red ${Math.ceil(game.cores[1].hp)}`;
   const tot = Math.ceil(game.timeLeft);
   hud.timer.textContent = building ? tot : `${Math.floor(tot / 60)}:${String(tot % 60).padStart(2, '0')}`;
   hud.timer.classList.toggle('low', game.timeLeft <= 10);
@@ -247,8 +283,6 @@ canvas.addEventListener('mousedown', e => {
   ui.lastPaint = null;
   if (game.phase === 'battle' && e.button === 2) {
     if (ui.buildMode) { ui.buildMode = false; return; }
-    if (NET.mode === 'client') netSendAction('melee', {});
-    else tryMelee(game, localPlayer());
   }
   applyTool(ui.hover);
 });
@@ -258,8 +292,17 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
   const p = localPlayer();
-  const i = BLOCK_ORDER.indexOf(p.selected);
-  p.selected = BLOCK_ORDER[(i + (e.deltaY > 0 ? 1 : -1) + BLOCK_ORDER.length) % BLOCK_ORDER.length];
+  const dir = e.deltaY > 0 ? 1 : -1;
+  if (game.phase === 'battle') {
+    const list = ['weapon', ...BLOCK_ORDER];
+    const cur = ui.buildMode ? p.selected : 'weapon';
+    const next = list[(list.indexOf(cur) + dir + list.length) % list.length];
+    if (next === 'weapon') ui.buildMode = false;
+    else { p.selected = next; ui.buildMode = true; }
+  } else {
+    const i = BLOCK_ORDER.indexOf(p.selected);
+    p.selected = BLOCK_ORDER[(i + dir + BLOCK_ORDER.length) % BLOCK_ORDER.length];
+  }
 }, { passive: false });
 
 // Keyboard
@@ -273,10 +316,14 @@ window.addEventListener('keydown', e => {
     if (NET.mode === 'client') netSendAction('jump', {});
     else jump(game, p);
   }
-  for (const type of BLOCK_ORDER) if (BLOCKS[type].key === k) p.selected = type;
-  if (k === 'f') {
-    if (NET.mode === 'client') netSendAction('melee', {});
-    else tryMelee(game, p);
+  if (k === '1' && game.phase === 'battle') {
+    ui.buildMode = false;
+  }
+  for (const type of BLOCK_ORDER) {
+    if (BLOCKS[type].key === k) {
+      p.selected = type;
+      if (game.phase === 'battle') ui.buildMode = true;
+    }
   }
   if (k === 'b' && game.phase === 'battle') ui.buildMode = !ui.buildMode;
 });
@@ -350,11 +397,11 @@ function updateTouchHud() {
   touchEl.mode.textContent = ui.buildMode ? 'Fight' : 'Build';
   touchEl.mode.classList.toggle('active', ui.buildMode);
   if (building) {
+    touchEl.alt.hidden = false;
     touchEl.alt.textContent = touch.removeMode ? 'Place' : 'Remove';
     touchEl.alt.classList.toggle('active', touch.removeMode);
   } else {
-    touchEl.alt.textContent = 'Melee';
-    touchEl.alt.classList.remove('active');
+    touchEl.alt.hidden = true;
   }
 }
 
@@ -401,10 +448,6 @@ if (hasTouch && touchEl.root && touchEl.joy) {
   touchEl.alt.addEventListener('touchstart', e => {
     e.preventDefault();
     if (game.phase === 'build') touch.removeMode = !touch.removeMode;
-    else {
-      if (NET.mode === 'client') netSendAction('melee', {});
-      else tryMelee(game, localPlayer());
-    }
   }, { passive: false });
 
   touchEl.mode.addEventListener('touchstart', e => {
