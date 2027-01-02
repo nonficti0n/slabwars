@@ -50,15 +50,27 @@
   #overlay[hidden], #lobby[hidden] { display: none; }
   #overlay .box, #lobby .box { background: linear-gradient(180deg, rgba(20,28,41,0.96) 0%, rgba(13,18,28,0.98) 100%); border: 1px solid #2e3b52; border-radius: 16px; padding: 28px 34px; text-align: center; min-width: 320px; box-shadow: 0 24px 64px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.04) inset; }
   #lobby { position: fixed; inset: 0; background: rgba(8,12,19,0.82); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; z-index: 30; }
-  #lobby h1 { margin: 0 0 6px; font-size: 32px; font-weight: 900; letter-spacing: 0.5px; background: linear-gradient(90deg, #60a5fa, #f8fafc, #f87171); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  #lobby .sub { color: #94a3b8; font-size: 13px; margin: 0 0 20px; }
+  .logoWrap { display: flex; flex-direction: column; align-items: center; margin-bottom: 6px; }
+  .logoMark { width: 112px; height: 76px; display: block; margin-bottom: 2px; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.45)); }
+  .logoWord { font-size: 32px; font-weight: 900; letter-spacing: 2px; line-height: 1; color: #f8fafc; margin: 0; }
+  .logoWord .lw-b { color: #60a5fa; }
+  .logoWord .lw-r { color: #f87171; }
+  #lobby .sub { color: #94a3b8; font-size: 13px; margin: 6px 0 18px; }
   #lobby .row { display: flex; gap: 8px; justify-content: center; margin: 10px 0; }
   #lobby input { background: #0f172a; color: #f8fafc; border: 1px solid #334155; border-radius: 8px; padding: 7px 10px; font-size: 16px; width: 96px; text-transform: uppercase; text-align: center; letter-spacing: 3px; font-weight: 700; }
   #lobby input:focus { outline: none; border-color: #60a5fa; box-shadow: 0 0 0 3px rgba(96,165,250,0.2); }
   #roomCode { font-size: 34px; font-weight: 900; letter-spacing: 6px; color: #fde047; margin: 6px 0; text-shadow: 0 0 16px rgba(250,204,21,0.35); }
-  #slotList { text-align: left; background: rgba(10,14,22,0.75); border: 1px solid #263042; border-radius: 10px; padding: 10px 14px; margin: 14px 0; font-size: 14px; }
-  .charRow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 6px; }
-  .charBtn { padding: 9px 10px; border-radius: 10px; border: 1.5px solid #2b364a; background: rgba(15,23,42,0.85); color: #e2e8f0; cursor: pointer; text-align: center; }
+  #slotList { text-align: left; background: rgba(10,14,22,0.75); border: 1px solid #263042; border-radius: 10px; padding: 10px 12px; margin: 14px 0; font-size: 13px; min-width: 320px; }
+  .slotLeft { display: flex; align-items: center; gap: 8px; min-width: 120px; }
+  .slotWeapons { display: flex; align-items: center; gap: 4px; }
+  .wbtn { position: relative; width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1.5px solid #2b364a; background: rgba(20,28,42,0.9); cursor: pointer; }
+  .wbtn:hover:not(:disabled) { border-color: #64748b; background: rgba(38,49,70,0.95); }
+  .wbtn.sel { border-color: #facc15; background: rgba(250,204,21,0.18); box-shadow: 0 0 8px rgba(250,204,21,0.25); }
+  .wbtn:disabled { cursor: default; opacity: 0.45; }
+  .wbtn.sel:disabled { opacity: 0.85; }
+  .wbtn::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: #0b0f17; color: #f8fafc; border: 1px solid #334155; font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 5px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.1s ease; z-index: 40; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
+  .wbtn:hover::after { opacity: 1; }
+  .wbtn canvas { width: 22px; height: 22px; display: block; }
   #respawnBig { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 15; font-size: 160px; font-weight: 900; color: rgba(255,255,255,0.92); text-shadow: 0 6px 32px rgba(0,0,0,0.75); }
   #respawnBig[hidden] { display: none; }
   @keyframes respawnPop {
@@ -99,7 +111,29 @@
   </div>
   <div id="lobby">
     <div class="box">
-      <h1>SlabWars</h1>
+      <div class="logoWrap">
+        <svg class="logoMark" viewBox="0 0 140 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <!-- Left Blue 2.5D Slab -->
+          <polygon points="10,44 46,24 66,35 30,55" fill="#60a5fa"/>
+          <polygon points="10,44 30,55 30,78 10,67" fill="#1e3a8a"/>
+          <polygon points="30,55 66,35 66,58 30,78" fill="#2563eb"/>
+          <line x1="10" y1="44" x2="46" y2="24" stroke="#bfdbfe" stroke-width="2" stroke-linecap="round"/>
+          <!-- Right Red 2.5D Slab -->
+          <polygon points="74,35 94,24 130,44 110,55" fill="#f87171"/>
+          <polygon points="74,35 110,55 110,78 74,58" fill="#dc2626"/>
+          <polygon points="110,55 130,44 130,67 110,78" fill="#7f1d1d"/>
+          <line x1="94" y1="24" x2="130" y2="44" stroke="#fecaca" stroke-width="2" stroke-linecap="round"/>
+          <!-- Front Center Timber Block Accent -->
+          <polygon points="52,66 70,56 88,66 70,76" fill="#d49a5d"/>
+          <polygon points="52,66 70,76 70,88 52,78" fill="#855527"/>
+          <polygon points="70,76 88,66 88,78 70,88" fill="#5c3818"/>
+          <!-- Central Geometric Core Diamond -->
+          <polygon points="70,8 84,28 70,48 56,28" fill="#facc15" stroke="#0f172a" stroke-width="3" stroke-linejoin="round"/>
+          <polygon points="70,8 70,48 56,28" fill="#fef08a"/>
+          <polygon points="70,20 75,28 70,36 65,28" fill="#ffffff"/>
+        </svg>
+        <h1 class="logoWord"><span class="lw-b">SLAB</span><span class="lw-r">WARS</span></h1>
+      </div>
       <p class="sub">Top-down 2v2 build &amp; battle</p>
       <div id="lobbyMenu">
         <div class="row">
@@ -119,8 +153,6 @@
           <div id="roomCode">----</div>
         </div>
         <div id="slotList"></div>
-        <div style="font-size:12px;color:#94a3b8;margin-top:8px">Character</div>
-        <div id="charPicker" class="charRow"></div>
         <div class="row">
           <button id="btnStart" class="primary" hidden>Start Match</button>
           <button id="btnLeave">Back</button>
@@ -138,12 +170,12 @@
     </div>
   </div>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="js/config.js?v=9"></script>
-  <script src="js/combat.js?v=9"></script>
-  <script src="js/bots.js?v=9"></script>
-  <script src="js/state.js?v=9"></script>
-  <script src="js/net.js?v=9"></script>
-  <script src="js/render.js?v=9"></script>
-  <script src="js/main.js?v=9"></script>
+  <script src="js/config.js?v=10"></script>
+  <script src="js/combat.js?v=10"></script>
+  <script src="js/bots.js?v=10"></script>
+  <script src="js/state.js?v=10"></script>
+  <script src="js/net.js?v=10"></script>
+  <script src="js/render.js?v=10"></script>
+  <script src="js/main.js?v=10"></script>
 </body>
 </html>
