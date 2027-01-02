@@ -15,7 +15,7 @@ function awardMoney(g, attackerId, amount, x, y, z) {
 }
 
 function damagePlayer(g, target, dmg, attackerId) {
-  if (!target.alive || g.phase !== 'battle') return;
+  if (!target.alive || g.phase !== 'battle' || target.invulnT > 0) return;
   target.hp -= dmg;
   target.hitT = 0.15;
   target.revealT = 1;
@@ -159,11 +159,12 @@ function updatePlayers(g, dt) {
     p.meleeT = Math.max(0, p.meleeT - dt);
     p.hitT = Math.max(0, p.hitT - dt);
     p.revealT = Math.max(0, p.revealT - dt);
+    p.invulnT = Math.max(0, (p.invulnT || 0) - dt);
     if (!p.alive) {
       p.respawnT -= dt;
       if (p.respawnT <= 0) {
         const sp = g.spawns[p.team][p.slot];
-        Object.assign(p, { x: sp.x + 0.5, y: sp.y + 0.5, vz: 0, hp: CFG.PLAYER_HP, alive: true, revealT: 0 });
+        Object.assign(p, { x: sp.x + 0.5, y: sp.y + 0.5, vz: 0, hp: CFG.PLAYER_HP, alive: true, revealT: 0, invulnT: CFG.INVINCIBLE_TIME });
         p.elev = footprintMaxHeight(g, p.x, p.y);
       }
       continue;
