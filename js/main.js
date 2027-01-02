@@ -192,8 +192,10 @@ for (const type of BLOCK_ORDER) {
   el.className = 'slot';
   el.innerHTML = `<span class="key">${def.key}</span><canvas class="sw-icon" width="22" height="22"></canvas><span class="sname">${def.name}</span> <b>${def.cost}</b>`;
   const ic = el.querySelector('.sw-icon').getContext('2d');
-  if (def.stack) drawBlock(ic, 4, 7, 14, 5, 0, type, 1, { team: 0, aim: 0 });
-  else drawFloorItem(ic, 1, 1, 20, 4, type, 0, 0);
+  if (def.stack) {
+    if (def.tall) drawBlock(ic, 4, 8, 14, 3, 0, type, 1, { team: 0, aim: 0 });
+    else drawBlock(ic, 4, 7, 14, 5, 0, type, 1, { team: 0, aim: 0 });
+  } else drawFloorItem(ic, 1, 1, 20, 4, type, 0, 0);
   el.onclick = () => {
     localPlayer().selected = type;
     if (game.phase === 'battle') ui.buildMode = true;
