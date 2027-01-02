@@ -58,7 +58,7 @@ function makePlayer(g, id, team, slot, bot, char = 'rifle') {
     id, team, slot, bot, char, x: sp.x + 0.5, y: sp.y + 0.5, elev: 0, vz: 0,
     budget: CFG.BUDGET, selected: 'wood', aim: team === 0 ? 0 : Math.PI,
     hp: CFG.PLAYER_HP, alive: true, respawnT: 0, shootCd: 0, meleeCd: 0,
-    meleeT: 0, hitT: 0, revealT: 0, ready: false, ai: {},
+    meleeT: 0, hitT: 0, revealT: 0, invulnT: 0, ready: false, ai: {},
   };
 }
 
