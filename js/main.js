@@ -157,6 +157,18 @@ function drawWeaponIcon(ic, charId) {
     ic.fillStyle = '#1f2937'; ic.fillRect(-4, -2.5, 13, 5);
     ic.fillStyle = '#d97706'; ic.fillRect(0, -3, 5, 6);
     ic.fillStyle = '#0f172a'; ic.fillRect(8, -2.8, 3, 5.6);
+  } else if (charId === 'sniper') {
+    ic.fillStyle = '#334155'; ic.fillRect(-10, -1.5, 5, 3);
+    ic.fillStyle = '#475569'; ic.fillRect(-5, -1.8, 6, 3.6);
+    ic.fillStyle = '#cbd5e1'; ic.fillRect(1, -1, 9, 2);
+    ic.fillStyle = '#0f172a'; ic.fillRect(-3, -3.5, 5, 1.8);
+    ic.fillStyle = '#38bdf8'; ic.fillRect(1.5, -3.5, 1.5, 1.8);
+  } else if (charId === 'grenade') {
+    ic.fillStyle = '#365314'; ic.fillRect(-9, -2, 5, 4);
+    ic.fillStyle = '#1f2937'; ic.beginPath(); ic.arc(-1, 0, 4, 0, Math.PI * 2); ic.fill();
+    ic.strokeStyle = '#d97706'; ic.lineWidth = 1.2; ic.stroke();
+    ic.fillStyle = '#4b5563'; ic.fillRect(2, -2.5, 6, 5);
+    ic.fillStyle = '#0f172a'; ic.fillRect(7.5, -2.8, 2.5, 5.6);
   } else {
     ic.fillStyle = '#334155'; ic.fillRect(-9, -1.8, 5, 3.6);
     ic.fillStyle = '#475569'; ic.fillRect(-4, -2.2, 8, 4.4);
@@ -202,16 +214,32 @@ function updateHud() {
     drawWeaponIcon(weaponSlot.querySelector('.sw-icon').getContext('2d'), charId);
     weaponSlot.querySelector('.sname').textContent = (CHARS[charId] || CHARS.rifle).name;
   }
-  weaponSlot.style.display = building ? 'none' : 'flex';
+  weaponSlot.style.display = 'flex';
+  weaponSlot.classList.toggle('poor', building);
   weaponSlot.classList.toggle('sel', !building && !ui.buildMode);
   for (const type of BLOCK_ORDER) {
     slots[type].classList.toggle('sel', (building || ui.buildMode) && p.selected === type);
     slots[type].classList.toggle('poor', p.budget < BLOCKS[type].cost);
   }
-  if (building) hud.budget.textContent = `💰 ${p.budget}`;
-  else hud.budget.textContent = `💰 ${p.budget}  ·  ` +
-    (p.alive ? `HP ${Math.ceil(p.hp)}${p.invulnT > 0 ? ` 🛡${Math.ceil(p.invulnT)}s` : ''}` : `Respawn ${Math.ceil(p.respawnT)}s`) +
-    `  ·  Blue ${Math.ceil(game.cores[0].hp)} / Red ${Math.ceil(game.cores[1].hp)}`;
+  hud.budget.textContent = `💰 ${p.budget}`;
+  // Big center respawn countdown (appears/disappears every second)
+  const rb = document.getElementById('respawnBig');
+  if (rb) {
+    if (game.phase === 'battle' && p && !p.alive) {
+      const sec = Math.max(1, Math.ceil(p.respawnT));
+      if (ui.lastRespawnSec !== sec) {
+        ui.lastRespawnSec = sec;
+        rb.textContent = sec;
+        rb.hidden = false;
+        rb.classList.remove('pop');
+        void rb.offsetWidth;
+        rb.classList.add('pop');
+      }
+    } else {
+      rb.hidden = true;
+      ui.lastRespawnSec = null;
+    }
+  }
   const tot = Math.ceil(game.timeLeft);
   hud.timer.textContent = building ? tot : `${Math.floor(tot / 60)}:${String(tot % 60).padStart(2, '0')}`;
   hud.timer.classList.toggle('low', game.timeLeft <= 10);
@@ -357,6 +385,7 @@ function hostSimStep(dt) {
     const inp = NET.remoteInputs[slot];
     if (!rp || rp.bot || !inp) continue;
     rp.aim = inp.aim;
+    rp.aimDist = inp.aimDist || 0;
     rp.selected = inp.selected;
     movePlayer(game, rp, inp.dx, inp.dy, dt);
     if (game.phase === 'battle' && inp.shoot) tryShoot(game, rp);
@@ -504,7 +533,10 @@ function frame(now) {
     let dx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
     let dy = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
     if (touch.dx || touch.dy) { dx = touch.dx; dy = touch.dy; }
-    p.aim = Math.atan2(ui.mouse.y - (view.oy + p.y * view.T - p.elev * view.lift - view.lift * 2), ui.mouse.x - (view.ox + p.x * view.T));
+    const ax = ui.mouse.x - (view.ox + p.x * view.T);
+    const ay = ui.mouse.y - (view.oy + p.y * view.T - p.elev * view.lift - view.lift * 2);
+    p.aim = Math.atan2(ay, ax);
+    p.aimDist = Math.hypot(ax, ay) / view.T;
     const wantsShoot = game.phase === 'battle' && !ui.buildMode && ui.button === 0;
 
     if (NET.mode === 'client') {
@@ -514,7 +546,7 @@ function frame(now) {
       if (inpKey !== lastSentKey || NET.inputAccum >= 0.04) {
         lastSentKey = inpKey;
         NET.inputAccum = 0;
-        netSendInput({ dx, dy, aim: p.aim, shoot: wantsShoot, selected: p.selected });
+        netSendInput({ dx, dy, aim: p.aim, aimDist: p.aimDist, shoot: wantsShoot, selected: p.selected });
       }
       for (const e of game.effects) e.t -= dt;
       game.effects = game.effects.filter(e => e.t > 0);
