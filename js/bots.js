@@ -154,7 +154,7 @@ function botUpdate(g, p, dt) {
     ai.think = 0.25;
     let best = null, bd = CFG.BOT_VIEW;
     for (const q of g.players) {
-      if (q.team === p.team || !canSee(g, p, q)) continue;
+      if (q.team === p.team || q.invulnT > 0 || !canSee(g, p, q)) continue;
       const d = Math.hypot(q.x - p.x, q.y - p.y);
       if (d < bd) { bd = d; best = q; }
     }
@@ -162,7 +162,7 @@ function botUpdate(g, p, dt) {
     ai.turret = findNearestEnemyTurret(g, p, CFG.TURRET_RANGE);
   }
   const target = ai.target != null ? g.players.find(q => q.id === ai.target) : null;
-  if (target && (!target.alive || !canSee(g, p, target))) {
+  if (target && (!target.alive || target.invulnT > 0 || !canSee(g, p, target))) {
     ai.target = null;
     ai.repath = 0; // immediately retarget core/turret instead of waiting near spawn
   }
@@ -171,21 +171,28 @@ function botUpdate(g, p, dt) {
   // verify turret still exists
   const turretValid = turret && tileAt(g, turret.tx, turret.ty).layers.some(b => (b.type === 'turret' || b.type === 'mortar') && b.team !== p.team);
   const ec = g.cores[1 - p.team], ecx = ec.x + 1, ecy = ec.y + 1;
+  const coreRange = Math.min(7, (CHARS[p.char] || CHARS.rifle).range - 1);
 
   let aim = null, action = null, goal = null;
-  if (activeTarget) {
+  if (Math.hypot(p.x - ecx, p.y - ecy) <= coreRange && !turretValid) {
+    // Shoot the core when already within range (unless an enemy turret needs clearing or a vulnerable player is very close)
+    if (activeTarget && Math.hypot(activeTarget.x - p.x, activeTarget.y - p.y) <= 4.5) {
+      aim = { x: activeTarget.x, y: activeTarget.y, spread: 0.12 };
+      action = 'shoot';
+    } else {
+      aim = { x: ecx, y: ecy, spread: 0.05 };
+      action = 'shoot';
+    }
+  } else if (activeTarget) {
     const d = Math.hypot(activeTarget.x - p.x, activeTarget.y - p.y);
     aim = { x: activeTarget.x, y: activeTarget.y, spread: 0.12 };
-    action = d <= CFG.MELEE_RANGE ? 'melee' : (d <= CFG.BOT_VIEW ? 'shoot' : null);
+    action = d <= CFG.BOT_VIEW ? 'shoot' : null;
     if (d > 3.5) goal = { mode: 'player:' + activeTarget.id, x: Math.floor(activeTarget.x), y: Math.floor(activeTarget.y) };
   } else if (turretValid) {
     const d = Math.hypot(turret.x - p.x, turret.y - p.y);
     aim = { x: turret.x, y: turret.y, spread: 0.04 };
-    action = d <= CFG.MELEE_RANGE ? 'melee' : 'shoot';
-    if (d > 4) goal = { mode: 'turret:' + turret.tx + ',' + turret.ty, x: turret.tx, y: turret.ty };
-  } else if (Math.hypot(p.x - ecx, p.y - ecy) <= 4.5) {
-    aim = { x: ecx, y: ecy, spread: 0.05 };
     action = 'shoot';
+    if (d > 4) goal = { mode: 'turret:' + turret.tx + ',' + turret.ty, x: turret.tx, y: turret.ty };
   } else {
     goal = { mode: 'core' };
   }
@@ -196,7 +203,7 @@ function botUpdate(g, p, dt) {
       ai.repath = 0.5;
       ai.goalMode = goal.mode;
       ai.path = findPath(g, p, goal.mode === 'core'
-        ? (x, y) => Math.hypot(x + 0.5 - ecx, y + 0.5 - ecy) <= 4.5
+        ? (x, y) => Math.hypot(x + 0.5 - ecx, y + 0.5 - ecy) <= coreRange
         : (x, y) => x === goal.x && y === goal.y);
     }
     while (ai.path && ai.path.length && Math.floor(p.x) === ai.path[0].x && Math.floor(p.y) === ai.path[0].y) ai.path.shift();
@@ -206,9 +213,9 @@ function botUpdate(g, p, dt) {
       mx = wx - p.x; my = wy - p.y;
       const wh = heightAt(g, wp.x, wp.y);
       if (wh > p.elev + 1.01) {
-        // wall too high to jump: stop and break it (unless busy fighting)
+        // wall too high to jump: stop and shoot it (unless busy fighting)
         mx = my = 0;
-        if (!action) { aim = { x: wx, y: wy, spread: 0 }; action = Math.hypot(wx - p.x, wy - p.y) < 1.2 ? 'melee' : 'shoot'; }
+        if (!action) { aim = { x: wx, y: wy, spread: 0 }; action = 'shoot'; }
       } else if (wh > p.elev + 0.01 && Math.hypot(mx, my) < 1.05) {
         jump(g, p);
       }
@@ -216,14 +223,13 @@ function botUpdate(g, p, dt) {
     }
   }
 
-  // stuck detection: jump and hit whatever is in front
+  // stuck detection: jump and shoot whatever is in front
   const moved = Math.hypot(p.x - (ai.lx ?? p.x), p.y - (ai.ly ?? p.y));
   ai.lx = p.x; ai.ly = p.y;
   if ((mx || my) && moved < 0.01) ai.stuck = (ai.stuck || 0) + dt; else ai.stuck = 0;
-  if (ai.stuck > 0.6) { jump(g, p); ai.repath = 0; if (!action) action = 'melee'; ai.stuck = 0; }
+  if (ai.stuck > 0.6) { jump(g, p); ai.repath = 0; if (!action) action = 'shoot'; ai.stuck = 0; }
 
   if (aim) p.aim = Math.atan2(aim.y - p.y, aim.x - p.x) + (Math.random() - 0.5) * aim.spread;
   movePlayer(g, p, mx, my, dt);
   if (action === 'shoot') tryShoot(g, p);
-  else if (action === 'melee') tryMelee(g, p);
 }
