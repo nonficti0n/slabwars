@@ -39,7 +39,7 @@ function createGame(humanSlots = [true, false, false, false], fillAllBots = fals
       g.players.push(makePlayer(g, id, team, slot, !isHuman, chars[id] || 'rifle'));
     }
   }
-  for (const p of g.players) if (p.bot) botBuild(g, p);
+  // Map starts empty (bots still build smartly during battle)
   return g;
 }
 
