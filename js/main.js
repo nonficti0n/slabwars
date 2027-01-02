@@ -151,7 +151,10 @@ for (const type of BLOCK_ORDER) {
   const def = BLOCKS[type];
   const el = document.createElement('div');
   el.className = 'slot';
-  el.innerHTML = `<span class="key">${def.key}</span><span class="sw" style="background:${def.color}"></span>${def.name} <b>${def.cost}</b>`;
+  el.innerHTML = `<span class="key">${def.key}</span><canvas class="sw-icon" width="22" height="22"></canvas><span class="sname">${def.name}</span> <b>${def.cost}</b>`;
+  const ic = el.querySelector('.sw-icon').getContext('2d');
+  if (def.stack) drawBlock(ic, 4, 7, 14, 5, 0, type, 1, { team: 0, aim: 0 });
+  else drawFloorItem(ic, 1, 1, 20, 4, type, 0, 0);
   el.onclick = () => {
     localPlayer().selected = type;
     if (game.phase === 'battle') ui.buildMode = true;
@@ -178,8 +181,8 @@ function updateHud() {
   hud.timer.classList.toggle('low', game.timeLeft <= 10);
   hud.phase.textContent = building ? 'BUILD' : game.phase === 'battle' ? 'BATTLE' : 'GAME OVER';
   hud.phase.style.background = building ? '#2563eb' : '#dc2626';
-  hud.team.textContent = `FPS ${Math.round(ui.fps || 0)} (worst gap ${Math.round(ui.slowMs || 0)} ms)`;
-  hud.team.style.color = '#8a93a5';
+  hud.team.textContent = `${Math.round(ui.fps || 0)} FPS`;
+  hud.team.style.color = '#64748b';
   const readyBtn = document.getElementById('endBuild');
   readyBtn.hidden = !building;
   if (building && p) {
