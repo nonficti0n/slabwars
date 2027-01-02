@@ -144,6 +144,85 @@ function findNearestEnemyTurret(g, p, maxDist) {
   return best;
 }
 
+function countTeamStructures(g, team, type) {
+  let n = 0;
+  for (let y = 0; y < CFG.ROWS; y++) {
+    for (let x = 0; x < CFG.COLS; x++) {
+      const t = tileAt(g, x, y);
+      for (const b of t.layers) if (b.team === team && b.type === type) n++;
+    }
+  }
+  return n;
+}
+
+// Smart mid-battle building: cover when low HP, turrets/mortars when rich, traps near core
+function botTryBuild(g, p, dt, activeTarget) {
+  const ai = p.ai;
+  ai.buildCd = Math.max(0, (ai.buildCd || 0) - dt);
+  if (g.phase !== 'battle' || !p.alive || p.budget < 1 || ai.buildCd > 0) return;
+
+  const bx = Math.floor(p.x), by = Math.floor(p.y);
+  const myCore = g.cores[p.team];
+  const mcx = myCore.x + 1, mcy = myCore.y + 1;
+  const distMyCore = Math.hypot(p.x - mcx, p.y - mcy);
+  const inOwnHalf = zoneOf(bx) === p.team;
+
+  // 1. Emergency cover: low HP while an enemy player is visible -> wall between bot and enemy
+  if (activeTarget && p.hp < 65 && p.budget >= 1) {
+    const ang = Math.atan2(activeTarget.y - p.y, activeTarget.x - p.x);
+    for (const dist of [1.1, 1.8]) {
+      const tx = Math.floor(p.x + Math.cos(ang) * dist);
+      const ty = Math.floor(p.y + Math.sin(ang) * dist);
+      const type = p.budget >= 6 ? 'stone' : 'wood';
+      if (placeBlock(g, p, tx, ty, type)) {
+        ai.buildCd = 2.0;
+        return;
+      }
+    }
+  }
+
+  // 2. Place a Mortar behind cover when rich and on own side
+  if (inOwnHalf && distMyCore >= 3 && distMyCore <= 10 && p.budget >= 48) {
+    if (countTeamStructures(g, p.team, 'mortar') < 2) {
+      const dir = p.team === 0 ? -1 : 1;
+      for (const [ox, oy] of [[dir, 0], [dir, 1], [dir, -1], [0, 1], [0, -1]]) {
+        if (placeBlock(g, p, bx + ox, by + oy, 'mortar')) {
+          ai.buildCd = 5.0;
+          return;
+        }
+      }
+    }
+  }
+
+  // 3. Place a Turret on a clear tile (or atop a 1-high block) when rich
+  if (p.budget >= 28 && countTeamStructures(g, p.team, 'turret') < 3) {
+    const dir = p.team === 0 ? 1 : -1;
+    const offsets = [[dir, 0], [0, -1], [0, 1], [dir, -1], [dir, 1]];
+    for (const [ox, oy] of offsets) {
+      const tx = bx + ox, ty = by + oy;
+      if (tx === bx && ty === by) continue;
+      if (placeBlock(g, p, tx, ty, 'turret')) {
+        ai.buildCd = 4.0;
+        return;
+      }
+    }
+  }
+
+  // 4. Tactical trap (Mud / Spike) near own core when an enemy approaches
+  if (activeTarget && distMyCore <= 9 && p.budget >= 4) {
+    const ang = Math.atan2(activeTarget.y - p.y, activeTarget.x - p.x);
+    const tx = Math.floor(p.x + Math.cos(ang) * 1.4);
+    const ty = Math.floor(p.y + Math.sin(ang) * 1.4);
+    const trap = Math.random() < 0.5 ? 'mud' : 'spike';
+    if (placeBlock(g, p, tx, ty, trap)) {
+      ai.buildCd = 2.5;
+      return;
+    }
+  }
+
+  ai.buildCd = 1.2;
+}
+
 function botUpdate(g, p, dt) {
   const ai = p.ai;
   if (!p.alive) { ai.path = null; ai.target = null; ai.turret = null; return; }
@@ -265,6 +344,7 @@ function botUpdate(g, p, dt) {
       my = -sy;
     }
   }
+  botTryBuild(g, p, dt, activeTarget);
   movePlayer(g, p, mx, my, dt);
   if (action === 'shoot') tryShoot(g, p);
 }
