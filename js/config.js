@@ -16,7 +16,8 @@ const CFG = {
   CORE_LEVELS: 3,      // core is taller than any wall (can't be climbed)
   BATTLE_TIME: 360,    // seconds; on timeout the team with more core HP wins
   PLAYER_HP: 100,
-  RESPAWN: 4,          // seconds
+  RESPAWN: 10,         // seconds
+  INVINCIBLE_TIME: 5,  // seconds of invincibility after respawning
   SHOT_HEIGHT: 1.2,    // shots start above a 1-high block so shooting from behind cover clears it
   SHOT_SPREAD: 0.09,   // vertical dispersion: random slope in +-this (levels per tile); distant shots may hit 1-high cover
   SHOT_MAX_Z: 1.9,     // shots from the ground never rise above this: 2-high walls always block
@@ -47,13 +48,13 @@ const CFG = {
 
 // Limited block set. "stack" blocks have height and can be stacked up to MAX_HEIGHT.
 const BLOCKS = {
-  wood:   { name: 'Wood',   key: '1', cost: 1,  hp: 40,  stack: true,  color: '#b9844a', side: '#7a5226' },
-  stone:  { name: 'Stone',  key: '2', cost: 3,  hp: 120, stack: true,  color: '#a3a9b1', side: '#5f646b' },
-  bush:   { name: 'Bush',   key: '3', cost: 1,  hp: 20,  stack: false, color: '#3f9e4a', side: '#2b6e33' },
-  spike:  { name: 'Spike',  key: '4', cost: 2,  hp: 30,  stack: false, color: '#9aa0a8', side: '#c94a4a' },
-  mud:    { name: 'Mud',    key: '5', cost: 2,  hp: 30,  stack: false, color: '#6b4c30', side: '#4a331e' },
-  turret: { name: 'Turret', key: '6', cost: 24, hp: 100, stack: true,  noStackOn: true, color: '#586270', side: '#383f4a' },
-  mortar: { name: 'Mortar', key: '7', cost: 40, hp: 120, stack: true,  noStackOn: true, color: '#4d5248', side: '#2f332c' },
+  wood:   { name: 'Wood',   key: '2', cost: 1,  hp: 40,  stack: true,  color: '#b9844a', side: '#7a5226' },
+  stone:  { name: 'Stone',  key: '3', cost: 3,  hp: 120, stack: true,  color: '#a3a9b1', side: '#5f646b' },
+  bush:   { name: 'Bush',   key: '4', cost: 1,  hp: 20,  stack: false, color: '#3f9e4a', side: '#2b6e33' },
+  spike:  { name: 'Spike',  key: '5', cost: 2,  hp: 30,  stack: false, color: '#9aa0a8', side: '#c94a4a' },
+  mud:    { name: 'Mud',    key: '6', cost: 2,  hp: 30,  stack: false, color: '#6b4c30', side: '#4a331e' },
+  turret: { name: 'Turret', key: '7', cost: 24, hp: 100, stack: true,  noStackOn: true, color: '#586270', side: '#383f4a' },
+  mortar: { name: 'Mortar', key: '8', cost: 40, hp: 120, stack: true,  noStackOn: true, color: '#4d5248', side: '#2f332c' },
 };
 const BLOCK_ORDER = ['wood', 'stone', 'bush', 'spike', 'mud', 'turret', 'mortar'];
 
@@ -70,8 +71,8 @@ const CHARS = {
   },
   shotgun: {
     name: 'Shotgun',
-    desc: '5-pellet spread, strong up close',
-    dmg: 11, cd: 0.85, pellets: 5, spreadAng: 0.3, range: 9, speed: 13,
+    desc: '6-pellet spread, strong up close',
+    dmg: 11, cd: 0.85, pellets: 6, spreadAng: 0.22, range: 9, speed: 13,
   },
 };
 const CHAR_ORDER = ['rifle', 'shotgun'];
