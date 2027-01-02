@@ -50,13 +50,12 @@ const CFG = {
 const BLOCKS = {
   wood:   { name: 'Wood',   key: '2', cost: 1,  hp: 40,  stack: true,  color: '#b9844a', side: '#7a5226' },
   stone:  { name: 'Stone',  key: '3', cost: 3,  hp: 120, stack: true,  color: '#a3a9b1', side: '#5f646b' },
-  bush:   { name: 'Bush',   key: '4', cost: 1,  hp: 20,  stack: false, color: '#3f9e4a', side: '#2b6e33' },
-  spike:  { name: 'Spike',  key: '5', cost: 2,  hp: 30,  stack: false, color: '#9aa0a8', side: '#c94a4a' },
-  mud:    { name: 'Mud',    key: '6', cost: 2,  hp: 30,  stack: false, color: '#6b4c30', side: '#4a331e' },
-  turret: { name: 'Turret', key: '7', cost: 24, hp: 100, stack: true,  noStackOn: true, color: '#586270', side: '#383f4a' },
-  mortar: { name: 'Mortar', key: '8', cost: 40, hp: 120, stack: true,  noStackOn: true, color: '#4d5248', side: '#2f332c' },
+  spike:  { name: 'Spike',  key: '4', cost: 2,  hp: 30,  stack: false, color: '#9aa0a8', side: '#c94a4a' },
+  mud:    { name: 'Mud',    key: '5', cost: 2,  hp: 30,  stack: false, color: '#6b4c30', side: '#4a331e' },
+  turret: { name: 'Turret', key: '6', cost: 24, hp: 100, stack: true,  noStackOn: true, color: '#586270', side: '#383f4a' },
+  mortar: { name: 'Mortar', key: '7', cost: 40, hp: 120, stack: true,  noStackOn: true, color: '#4d5248', side: '#2f332c' },
 };
-const BLOCK_ORDER = ['wood', 'stone', 'bush', 'spike', 'mud', 'turret', 'mortar'];
+const BLOCK_ORDER = ['wood', 'stone', 'spike', 'mud', 'turret', 'mortar'];
 
 const TEAMS = [
   { name: 'Blue', color: '#3b82f6', tint: 'rgba(59,130,246,0.13)' },
