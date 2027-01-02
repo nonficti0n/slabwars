@@ -52,8 +52,8 @@ const BLOCKS = {
   stone:  { name: 'Stone',  key: '3', cost: 3,  hp: 120, stack: true,  color: '#a3a9b1', side: '#5f646b' },
   spike:  { name: 'Spike',  key: '4', cost: 2,  hp: 30,  stack: false, color: '#9aa0a8', side: '#c94a4a' },
   mud:    { name: 'Mud',    key: '5', cost: 2,  hp: 30,  stack: false, color: '#6b4c30', side: '#4a331e' },
-  turret: { name: 'Turret', key: '6', cost: 24, hp: 100, stack: true,  noStackOn: true, color: '#586270', side: '#383f4a' },
-  mortar: { name: 'Mortar', key: '7', cost: 40, hp: 120, stack: true,  noStackOn: true, color: '#4d5248', side: '#2f332c' },
+  turret: { name: 'Turret', key: '6', cost: 24, hp: 100, stack: true,  tall: true, noStackOn: true, color: '#586270', side: '#383f4a' },
+  mortar: { name: 'Mortar', key: '7', cost: 40, hp: 120, stack: true,  tall: true, noStackOn: true, color: '#4d5248', side: '#2f332c' },
 };
 const BLOCK_ORDER = ['wood', 'stone', 'spike', 'mud', 'turret', 'mortar'];
 
