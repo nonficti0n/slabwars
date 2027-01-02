@@ -277,7 +277,10 @@ function render(ctx, g, view, ui) {
     rowPlayers.sort((a, b) => a.y - b.y);
     for (const p of rowPlayers) {
       ctx.save();
-      ctx.globalAlpha = inBush(g, p) ? 0.52 : 1;
+      const baseAlpha = inBush(g, p) ? 0.52 : 1;
+      // Flash while invincible after respawning
+      const invulnAlpha = p.invulnT > 0 ? (Math.floor(VIS.t * 10) % 2 === 0 ? 0.35 : 1) : 1;
+      ctx.globalAlpha = baseAlpha * invulnAlpha;
       drawPlayer(ctx, g, p, view, p.id === g.localId);
       ctx.restore();
     }
@@ -1033,6 +1036,15 @@ function drawPlayer(ctx, g, p, view, isLocal) {
     ctx.arc(cx, gy - bodyH * 0.55, CFG.MELEE_RANGE * T * 0.68, p.aim - 0.8, p.aim + 0.8);
     ctx.stroke();
     ctx.restore();
+  }
+
+  // Subtle glowing invincibility shield ring
+  if (p.invulnT > 0) {
+    ctx.strokeStyle = 'rgba(56,189,248,0.85)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(cx, gy - bodyH * 0.45, r * 1.45, bodyH * 0.65, 0, 0, Math.PI * 2);
+    ctx.stroke();
   }
 
   // 7. Sleek rounded HP bar & clean YOU badge
