@@ -16,8 +16,8 @@ const CFG = {
   CORE_LEVELS: 3,      // core is taller than any wall (can't be climbed)
   BATTLE_TIME: 360,    // seconds; on timeout the team with more core HP wins
   PLAYER_HP: 100,
-  RESPAWN: 10,         // seconds
-  INVINCIBLE_TIME: 5,  // seconds of invincibility after respawning
+  RESPAWN: 7,          // seconds
+  INVINCIBLE_TIME: 2,  // seconds of invincibility after respawning
   SHOT_HEIGHT: 1.2,    // shots start above a 1-high block so shooting from behind cover clears it
   SHOT_SPREAD: 0.09,   // vertical dispersion: random slope in +-this (levels per tile); distant shots may hit 1-high cover
   SHOT_MAX_Z: 1.9,     // shots from the ground never rise above this: 2-high walls always block
@@ -74,5 +74,16 @@ const CHARS = {
     desc: '6-pellet spread, strong up close',
     dmg: 11, cd: 0.85, pellets: 6, spreadAng: 0.22, range: 9, speed: 13,
   },
+  sniper: {
+    name: 'Sniper',
+    desc: 'Long range, high damage, slow fire',
+    dmg: 55, cd: 1.4, pellets: 1, spreadAng: 0, range: 32, speed: 26,
+  },
+  grenade: {
+    name: 'Launcher',
+    desc: 'Lobs AoE grenades over walls',
+    dmg: 38, cd: 1.25, pellets: 1, spreadAng: 0, range: 14, speed: 12,
+    launcher: true, radius: 1.7, flight: 0.75, arc: 2.8,
+  },
 };
-const CHAR_ORDER = ['rifle', 'shotgun'];
+const CHAR_ORDER = ['rifle', 'shotgun', 'sniper', 'grenade'];
