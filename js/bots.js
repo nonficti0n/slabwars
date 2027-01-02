@@ -171,11 +171,12 @@ function botUpdate(g, p, dt) {
   // verify turret still exists
   const turretValid = turret && tileAt(g, turret.tx, turret.ty).layers.some(b => (b.type === 'turret' || b.type === 'mortar') && b.team !== p.team);
   const ec = g.cores[1 - p.team], ecx = ec.x + 1, ecy = ec.y + 1;
+  const dCore = Math.hypot(p.x - ecx, p.y - ecy);
   const coreRange = Math.min(7, (CHARS[p.char] || CHARS.rifle).range - 1);
 
   let aim = null, action = null, goal = null;
-  if (Math.hypot(p.x - ecx, p.y - ecy) <= coreRange && !turretValid) {
-    // Shoot the core when already within range (unless an enemy turret needs clearing or a vulnerable player is very close)
+  if (dCore <= coreRange) {
+    // Already in range of the enemy core: focus the core (only switch to a vulnerable player right next to us)
     if (activeTarget && Math.hypot(activeTarget.x - p.x, activeTarget.y - p.y) <= 4.5) {
       aim = { x: activeTarget.x, y: activeTarget.y, spread: 0.12 };
       action = 'shoot';
@@ -220,7 +221,17 @@ function botUpdate(g, p, dt) {
         jump(g, p);
       }
       if (!aim) aim = { x: wx, y: wy, spread: 0 };
+    } else if (goal.mode === 'core' && !action) {
+      // Safety net: if path to core is empty/unreachable near the core, shoot the core anyway
+      aim = { x: ecx, y: ecy, spread: 0.05 };
+      action = 'shoot';
     }
+  }
+
+  // Final safety net: never sit idle near the core without shooting
+  if (!action && dCore <= coreRange + 0.8) {
+    aim = { x: ecx, y: ecy, spread: 0.05 };
+    action = 'shoot';
   }
 
   // stuck detection: jump and shoot whatever is in front
