@@ -315,8 +315,9 @@ function handleHostData(conn, data) {
       broadcastLobby();
     }
   } else if (data.type === 'char') {
-    if (CHARS[data.char]) {
-      NET.chars[slot] = data.char;
+    const target = Number.isInteger(Number(data.slot)) ? Number(data.slot) : slot;
+    if (target >= 0 && target < 4 && CHARS[data.char] && canEditSlotChar(slot, target)) {
+      NET.chars[target] = data.char;
       broadcastLobby();
     }
   } else if (data.type === 'act' && typeof game !== 'undefined') {
@@ -401,14 +402,27 @@ function netSwitchSlot(target) {
   }
 }
 
-function netSetChar(charId) {
+function canEditSlotChar(actorSlot, targetSlot) {
+  if (NET.mode === 'solo') return true;
+  if (targetSlot === actorSlot) return true;
+  if (NET.slots[targetSlot]) return false;
+  const actorTeam = actorSlot < 2 ? 0 : 1;
+  const targetTeam = targetSlot < 2 ? 0 : 1;
+  if (actorTeam === targetTeam) return true;
+  const enemyStart = targetTeam * 2;
+  return !NET.slots[enemyStart] && !NET.slots[enemyStart + 1];
+}
+
+function netSetChar(charId, targetSlot) {
   if (!CHARS[charId]) return;
-  NET.myChar = charId;
-  NET.chars[NET.slot] = charId;
+  const target = targetSlot != null ? targetSlot : NET.slot;
+  if (!canEditSlotChar(NET.slot, target)) return;
+  if (target === NET.slot) NET.myChar = charId;
+  NET.chars[target] = charId;
   if (NET.mode === 'host') {
     broadcastLobby();
   } else if (NET.mode === 'client' && NET.joined && NET.hostConn && NET.hostConn.open) {
-    NET.hostConn.send({ type: 'char', char: charId });
+    NET.hostConn.send({ type: 'char', slot: target, char: charId });
   }
 }
 
