@@ -25,25 +25,10 @@ const lobbyEl = {
   codeWrap: document.getElementById('roomCodeWrap'),
   code: document.getElementById('roomCode'),
   slots: document.getElementById('slotList'),
-  chars: document.getElementById('charPicker'),
   status: document.getElementById('netStatus'),
   btnStart: document.getElementById('btnStart'),
   joinInput: document.getElementById('joinInput'),
 };
-
-function renderCharPicker() {
-  lobbyEl.chars.innerHTML = CHAR_ORDER.map(id => {
-    const ch = CHARS[id];
-    const sel = NET.myChar === id ? ' sel' : '';
-    return `<button class="charBtn${sel}" data-char="${id}"><b>${ch.name}</b><small>${ch.desc}</small></button>`;
-  }).join('');
-  lobbyEl.chars.querySelectorAll('.charBtn').forEach(btn => {
-    btn.onclick = () => {
-      netSetChar(btn.dataset.char);
-      renderLobby();
-    };
-  });
-}
 
 function renderLobby() {
   lobbyEl.root.hidden = !inLobby;
@@ -53,7 +38,6 @@ function renderLobby() {
   lobbyEl.codeWrap.hidden = soloLobby;
   lobbyEl.code.textContent = NET.code || '----';
   lobbyEl.btnStart.hidden = !(soloLobby || NET.mode === 'host');
-  renderCharPicker();
   const labels = ['Blue 1', 'Blue 2', 'Red 1', 'Red 2'];
   if (NET.mode === 'client' && !NET.joined) {
     lobbyEl.slots.innerHTML = `<div style="color:#94a3b8;text-align:center">Connecting to room...</div>`;
@@ -66,21 +50,35 @@ function renderLobby() {
     else if (s === 'host') who = i === NET.slot ? 'Host (You)' : 'Host';
     else if (s === 'you') who = 'You';
     else if (s) who = 'Player';
-    const chName = (CHARS[NET.chars[i]] || CHARS.rifle).name;
-    const tag = (who !== 'Bot') ? ` <span style="color:#94a3b8;font-size:12px">(${chName})</span>` : '';
     const canSwitch = soloLobby ? (i !== NET.slot) : (!s && (NET.mode === 'host' || (NET.mode === 'client' && NET.joined)));
-    const btn = canSwitch ? `<button class="slotBtn" data-slot="${i}">Join</button>` : '';
-    return `<div class="slotRow"><span><b style="color:${color}">${labels[i]}:</b> ${who}${tag}</span>${btn}</div>`;
+    const joinBtn = canSwitch ? `<button class="slotBtn" data-slot="${i}">Join</button>` : '';
+    const canEdit = canEditSlotChar(NET.slot, i);
+    const curChar = NET.chars[i] || 'rifle';
+    const weaponBtns = CHAR_ORDER.map(cid => {
+      const ch = CHARS[cid];
+      const sel = curChar === cid ? ' sel' : '';
+      return `<button class="wbtn${sel}" data-wslot="${i}" data-char="${cid}" data-tip="${ch.name}" aria-label="${ch.name}"${canEdit ? '' : ' disabled'}><canvas width="22" height="22"></canvas></button>`;
+    }).join('');
+    return `<div class="slotRow"><div class="slotLeft"><span><b style="color:${color}">${labels[i]}:</b> ${who}</span>${joinBtn}</div><div class="slotWeapons">${weaponBtns}</div></div>`;
   }).join('');
+  lobbyEl.slots.querySelectorAll('.wbtn').forEach(btn => {
+    drawWeaponIcon(btn.querySelector('canvas').getContext('2d'), btn.dataset.char);
+    btn.onclick = () => {
+      const target = Number(btn.dataset.wslot);
+      netSetChar(btn.dataset.char, target);
+      if (soloLobby) renderLobby();
+    };
+  });
   lobbyEl.slots.querySelectorAll('.slotBtn').forEach(btn => {
     btn.onclick = () => {
       const target = Number(btn.dataset.slot);
       if (soloLobby) {
+        const oldChar = NET.chars[NET.slot];
         NET.slots[NET.slot] = null;
-        NET.chars[NET.slot] = 'rifle';
+        NET.chars[NET.slot] = NET.chars[target] || 'rifle';
         NET.slot = target;
         NET.slots[target] = 'host';
-        NET.chars[target] = NET.myChar;
+        NET.chars[target] = oldChar;
         renderLobby();
       } else {
         netSwitchSlot(target);
