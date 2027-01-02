@@ -4,7 +4,7 @@ const CFG = {
   ROWS: 24,
   NEUTRAL: [18, 21],   // inclusive column range of the no-build strip
   BUILD_TIME: 180,     // seconds
-  BUDGET: 180,         // block points per player
+  BUDGET: 360,         // block points per player
   MAX_HEIGHT: 2,       // max stacked blocks
   REACH: 5,            // tiles, how far a player can build from themselves
   PLAYER_SPEED: 5,     // tiles per second
@@ -39,8 +39,8 @@ const CFG = {
   MORTAR_RADIUS: 2.0,  // tiles AoE radius
   MORTAR_FLIGHT: 1.1,  // seconds bomb takes to land
   MORTAR_ARC: 4.5,     // peak bomb height in block levels
-  KILL_REWARD: 10,     // money gained for killing an enemy player
-  BLOCK_REWARD_MULT: 0.25, // fraction of enemy block cost gained on destroy (rounded)
+  KILL_REWARD: 20,     // money gained for killing an enemy player
+  BLOCK_REWARD_MULT: 0.5,  // fraction of enemy block cost gained on destroy (rounded)
   BUSH_REVEAL_DIST: 2, // enemies closer than this can see you in a bush
   BOT_CD_MULT: 1.6,    // bots fire slower than humans
   BOT_VIEW: 7,         // tiles
@@ -50,10 +50,10 @@ const CFG = {
 const BLOCKS = {
   wood:   { name: 'Wood',   key: '2', cost: 1,  hp: 40,  stack: true,  color: '#b9844a', side: '#7a5226' },
   stone:  { name: 'Stone',  key: '3', cost: 3,  hp: 120, stack: true,  color: '#a3a9b1', side: '#5f646b' },
-  spike:  { name: 'Spike',  key: '4', cost: 2,  hp: 30,  stack: false, color: '#9aa0a8', side: '#c94a4a' },
+  spike:  { name: 'Spike',  key: '4', cost: 4,  hp: 30,  stack: false, color: '#9aa0a8', side: '#c94a4a' },
   mud:    { name: 'Mud',    key: '5', cost: 2,  hp: 30,  stack: false, color: '#6b4c30', side: '#4a331e' },
-  turret: { name: 'Turret', key: '6', cost: 24, hp: 100, stack: true,  tall: true, noStackOn: true, color: '#586270', side: '#383f4a' },
-  mortar: { name: 'Mortar', key: '7', cost: 40, hp: 120, stack: true,  tall: true, noStackOn: true, color: '#4d5248', side: '#2f332c' },
+  turret: { name: 'Turret', key: '6', cost: 48, hp: 100, stack: true,  tall: true, noStackOn: true, color: '#586270', side: '#383f4a' },
+  mortar: { name: 'Mortar', key: '7', cost: 80, hp: 120, stack: true,  tall: true, noStackOn: true, color: '#4d5248', side: '#2f332c' },
 };
 const BLOCK_ORDER = ['wood', 'stone', 'spike', 'mud', 'turret', 'mortar'];
 
