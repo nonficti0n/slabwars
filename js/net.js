@@ -456,7 +456,7 @@ function serializeSnapshot(g, dirtyCoords) {
       +p.aim.toFixed(2), p.budget, p.selected,
       +p.meleeT.toFixed(2), +p.hitT.toFixed(2), +p.revealT.toFixed(2), p.ready ? 1 : 0, p.char || 'rifle',
     ]),
-    projectiles: g.projectiles.map(pr => [+pr.x.toFixed(2), +pr.y.toFixed(2), +pr.z.toFixed(2), pr.team]),
+    projectiles: g.projectiles.map(pr => [+pr.x.toFixed(2), +pr.y.toFixed(2), +pr.z.toFixed(2), pr.team, +Math.atan2(pr.vy, pr.vx).toFixed(2)]),
     bombs: g.bombs.map(b => [
       +b.x0.toFixed(2), +b.y0.toFixed(2), +b.tx.toFixed(2), +b.ty.toFixed(2),
       +b.x.toFixed(2), +b.y.toFixed(2), +b.z.toFixed(2), +b.t.toFixed(2), b.dur, b.team,
@@ -486,7 +486,7 @@ function applySnapshot(g, snap) {
     p.ready = !!row[17];
     p.char = row[18] || 'rifle';
   }
-  g.projectiles = snap.projectiles.map(([x, y, z, team]) => ({ x, y, z, team }));
+  g.projectiles = snap.projectiles.map(([x, y, z, team, ang]) => ({ x, y, z, team, ang: ang || 0 }));
   g.bombs = snap.bombs.map(([x0, y0, tx, ty, x, y, z, t, dur, team]) => ({ x0, y0, tx, ty, x, y, z, t, dur, team }));
   if (snap.dirty) {
     for (const [x, y, s] of snap.dirty) {
